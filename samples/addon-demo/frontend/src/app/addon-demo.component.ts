@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { AddonFeature, AddonService } from './addon.service';
 
 // Lists this agent's add-ons with Locked / Unlocked and a Buy button on locked ones. Signals only: Angular 22
@@ -41,16 +41,24 @@ import { AddonFeature, AddonService } from './addon.service';
     </div></div>
   `,
 })
-export class AddonDemoComponent implements OnInit {
+export class AddonDemoComponent implements OnInit, OnDestroy {
   private readonly addOns = inject(AddonService);
 
   readonly features = signal<AddonFeature[] | null>(null);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly notice = signal('');
+  // Set while a purchase tab is open: coming back to this tab checks in once, so a bought add-on unlocks without Refresh.
+  private refreshOnReturn: (() => void) | null = null;
 
   ngOnInit(): void {
     this.load();
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshOnReturn) {
+      window.removeEventListener('focus', this.refreshOnReturn);
+    }
   }
 
   private load(): void {
@@ -80,6 +88,19 @@ export class AddonDemoComponent implements OnInit {
         return;
       }
       window.open(url, '_blank', 'noopener');
+      this.refreshWhenBack();
     });
+  }
+
+  private refreshWhenBack(): void {
+    if (this.refreshOnReturn) {
+      return;
+    }
+    this.refreshOnReturn = () => {
+      window.removeEventListener('focus', this.refreshOnReturn!);
+      this.refreshOnReturn = null;
+      this.refresh();
+    };
+    window.addEventListener('focus', this.refreshOnReturn);
   }
 }

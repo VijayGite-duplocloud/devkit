@@ -90,6 +90,7 @@ If neither answers, show "Add-ons unavailable" rather than an error.
 `purchaseUrl` is where an administrator buys the add-on in the console. It is empty when checkout is disabled, and
 the SDK and the token both report that as null. Open it in a new tab (`window.open(url, '_blank', 'noopener')`),
 then call `refresh()` once the purchase is done so the lock state updates without waiting for the next check-in.
+The sample does that when its tab gets focus back after a Buy (`addon-demo.component.ts`, `refreshWhenBack`).
 Show the Buy button only on locked add-ons.
 
 ## The sample agents
