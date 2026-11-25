@@ -16,7 +16,8 @@ license server), **not** in `manifest.json`. Do not add a `requires` key for eit
 
 A dependency is either **hard** (the agent does not work without it) or **soft** (it works, with less). A dependency
 can itself be free or paid. When someone installs an agent, the console lists what else it needs: hard
-dependencies are installed with it, and an agent that others depend on cannot be removed until they are. A paid
+dependencies are installed with it. An agent that other agents hard-depend on cannot be removed until they are;
+removing one that others only soft-depend on asks for confirmation and then goes ahead. A paid
 dependency is bought from its own checkout link. Nothing about dependencies is visible to the agent's code.
 
 ## Add-ons
@@ -50,7 +51,7 @@ public sealed record AgentAddOnState(Guid Id, string Name, string? Description, 
 `List()` by name:
 
 ```csharp
-var advanced = _addOns.List().FirstOrDefault(a => a.Name == "Advanced Reports");
+var advanced = _addOns.List().FirstOrDefault(a => string.Equals(a.Name, "Advanced reports", StringComparison.OrdinalIgnoreCase));
 if (advanced is { Unlocked: true }) { /* run the paid behaviour */ }
 ```
 
@@ -59,7 +60,7 @@ Gate behaviour on the backend. A locked button in the UI is a hint, not enforcem
 ## Showing add-ons in the UI
 
 Hosts that support add-ons provide the string token `REMOTE_AgentAddOns`, like the other `REMOTE_*` tokens. It has
-four methods, all returning RxJS Observables:
+five methods, all returning RxJS Observables:
 
 | Method | Returns |
 | --- | --- |
@@ -67,6 +68,7 @@ four methods, all returning RxJS Observables:
 | `isUnlocked(id)` | `boolean` |
 | `purchaseUrl(id)` | `string \| null`, null when purchase is not available |
 | `refresh()` | `AgentAddOnState[]`, after a manual check-in with the console |
+| `openPurchase(id)` | Nothing. Opens the add-on's purchase link in a new tab and refreshes once when the user comes back to the window |
 
 Inject it as optional, so the agent still loads on a host without it:
 
@@ -88,15 +90,21 @@ If neither answers, show "Add-ons unavailable" rather than an error.
 ## Purchase links
 
 `purchaseUrl` is where an administrator buys the add-on in the console. It is empty when checkout is disabled, and
-the SDK and the token both report that as null. Open it in a new tab (`window.open(url, '_blank', 'noopener')`),
-then call `refresh()` once the purchase is done so the lock state updates without waiting for the next check-in.
-The sample does that when its tab gets focus back after a Buy (`addon-demo.component.ts`, `refreshWhenBack`).
-Show the Buy button only on locked add-ons.
+the SDK and the token both report that as null. Show the Buy button only on locked add-ons.
+
+With the token, call `openPurchase(id)` from the click handler. It opens the tab inside the click, so popup blockers
+allow it, and refreshes the add-ons once the user returns to the window, so the lock state updates without waiting
+for the next check-in.
+
+Without the token, open a blank window synchronously in the click, then set its location once the link is fetched
+(`const tab = window.open('', '_blank'); … tab.location.href = url`), and call `refresh()` when the window gets focus
+back. Opening the tab only after the HTTP response arrives is outside the click and is often blocked.
+`samples/addon-demo/frontend/src/app/addon-demo.component.ts` (`buy`) does both.
 
 ## The sample agents
 
 `samples/` holds six small agents that exercise this against a local stack (see
-[Pointing at a local console](configuration.md#pointing-at-a-local-console)). Build each with
+[Pointing at a console other than production](configuration.md#pointing-at-a-console-other-than-production)). Build each with
 `./scripts/build-extension.sh samples/<name>`.
 
 | Agent (`duplo.samples.…`) | What it is |

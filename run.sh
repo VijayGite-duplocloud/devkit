@@ -1257,7 +1257,10 @@ done
 echo "==> Using $(runtime_label)"
 # A .env from before the mongo password existed has no line for it, and compose warns about an unset variable on
 # the pull, so the pull is given whatever .env holds, blank included.
-echo "==> Pulling images…"; MONGO_ROOT_PASSWORD="$(getenv MONGO_ROOT_PASSWORD)" "$RUNTIME" compose pull --ignore-pull-failures
+# On docker, a pull failure is ignored so an image tag that exists only locally (a hand-built STUDIO_TAG, say) is used
+# as it is. podman-compose's flag grammar is unverified, so podman keeps the plain pull.
+PULL_FLAGS=""; [ "$RUNTIME" != docker ] || PULL_FLAGS="--ignore-pull-failures"
+echo "==> Pulling images…"; MONGO_ROOT_PASSWORD="$(getenv MONGO_ROOT_PASSWORD)" "$RUNTIME" compose pull $PULL_FLAGS
 # The mongo password is settled here, after the pull and every prompt, so a studio already running from before the
 # upgrade keeps a password that works until the start below recreates it with the new one. An install that kept the
 # old fixed password by hand, as the dev tags once offered, is treated as having none, so it rotates as well.

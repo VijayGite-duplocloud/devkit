@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Provisions a Add-on Demo resource: nothing to build, so it reports Complete. Status and results are two separate APIs.
+# Provisions an Add-on Demo resource: nothing to build, so it reports Complete. Status and results are two separate APIs.
 SPEC_FILE="shared/addon-demo.json"
 
 WORKSPACE_ID=$(jq -r '.ownerWorkspaceId' "$SPEC_FILE")

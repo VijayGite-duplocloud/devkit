@@ -82,12 +82,26 @@ export class AddonDemoComponent implements OnInit, OnDestroy {
   }
 
   buy(feature: AddonFeature): void {
+    // With the host token, openPurchase opens the tab inside the click and refreshes when the user comes back.
+    if (this.addOns.openPurchase(feature.addOnId)) {
+      return;
+    }
+    // HTTP fallback: open a blank window now, inside the click so popup blockers allow it, then point it at the link.
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+    }
     this.addOns.purchaseUrl(feature.addOnId).subscribe(url => {
       if (!url) {
+        tab?.close();
         this.notice.set('Purchase is not available for this add-on.');
         return;
       }
-      window.open(url, '_blank', 'noopener');
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        window.open(url, '_blank', 'noopener');
+      }
       this.refreshWhenBack();
     });
   }

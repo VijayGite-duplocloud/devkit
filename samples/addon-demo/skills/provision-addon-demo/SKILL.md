@@ -1,6 +1,6 @@
 ---
 name: provision-addon-demo
-description: Provisions a Add-on Demo resource. There is nothing to build, so it reports Processing, writes a result and reports Complete. A test fixture for agent dependencies and add-ons.
+description: Provisions an Add-on Demo resource. There is nothing to build, so it reports Processing, writes a result and reports Complete. A test fixture for agent dependencies and add-ons.
 ---
 
 # provision-addon-demo

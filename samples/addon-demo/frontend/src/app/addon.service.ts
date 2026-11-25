@@ -79,6 +79,15 @@ export class AddonService {
     );
   }
 
+  /** Opens the purchase tab through the host token and returns true. Returns false when the host has no token. */
+  openPurchase(addOnId: string): boolean {
+    if (!this.token?.openPurchase) {
+      return false;
+    }
+    this.token.openPurchase(addOnId);
+    return true;
+  }
+
   /** Where an administrator buys the add-on, or null when purchase is not available. */
   purchaseUrl(addOnId: string): Observable<string | null> {
     if (this.token) {

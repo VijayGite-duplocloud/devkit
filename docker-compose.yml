@@ -89,7 +89,7 @@ services:
       - LocalFileStorage__RootPath=/data
       - Extensions__InstallerUrl=http://installer:8080
     # Lets a console running on this machine be reached as host.docker.internal (see docs/configuration.md,
-    # "Pointing at a local console"). A no-op on Docker Desktop, which already resolves it.
+    # "Pointing at a console other than production"). A no-op on Docker Desktop, which already resolves it.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -142,7 +142,7 @@ services:
       - CHANNELS_BASE_URL=${CHANNELS_BASE_URL-https://channels.prod-apps.duplocloud.net}
       - CHANNELS_BUCKET=${CHANNELS_BUCKET-duplo-helpdesk-channels}
     # Lets a console running on this machine be reached as host.docker.internal (see docs/configuration.md,
-    # "Pointing at a local console"). A no-op on Docker Desktop, which already resolves it.
+    # "Pointing at a console other than production"). A no-op on Docker Desktop, which already resolves it.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

@@ -10,7 +10,7 @@ Everything the dev kit reads comes from `.env` in the repo root. Copy it from `.
 - [How `.env` is maintained](#how-env-is-maintained)
 - [Container runtime](#container-runtime)
 - [Licensing](#licensing)
-- [Pointing at a local console](#pointing-at-a-local-console)
+- [Pointing at a console other than production](#pointing-at-a-console-other-than-production)
 - [Image tags](#image-tags)
 - [Host ports](#host-ports)
 - [Knowledge Base](#knowledge-base)
@@ -101,20 +101,18 @@ If you already hold a license JWT, skip the whole flow with `./run.sh --license 
 with no surrounding quotes or line breaks: it is validated exactly as given, because it is stored exactly as
 given.
 
-## Pointing at a local console
+## Pointing at a console other than production
 
-To test against a DuploCloud console running on your own machine (for example one serving agent dependencies and
-add-ons from a branch), point three components at it. Containers cannot reach your host's `localhost`, so they use
-`host.docker.internal`, which `docker-compose.yml` maps to the host on the studio and the installer
-(`extra_hosts: host.docker.internal:host-gateway`).
-
-Add these to `.env`, assuming the console listens on port 8000:
+The studio, the installer and `run.sh` each read the console's address from the environment, so you can test
+against a console that serves agent dependencies and add-ons from a branch. Containers cannot reach your host's
+`localhost`, so a console on your machine is `host.docker.internal`, which `docker-compose.yml` maps to the host on
+the studio and the installer (`extra_hosts: host.docker.internal:host-gateway`).
 
 ```bash
-Licensing__ConsoleUrl=http://host.docker.internal:8000     # studio: license check-ins and the add-on catalog
-LICENSE_SERVER_URL=http://host.docker.internal:8000        # installer: the agent catalog and dependency data
-LICENSE_API_URL=http://localhost:8000                      # run.sh itself runs on the host, so plain localhost
-Licensing__TrustDevLicenseServer=true                      # studio: accept licenses signed by the dev server
+Licensing__ConsoleUrl=https://<console-host>     # studio: license check-ins and the add-on catalog
+LICENSE_SERVER_URL=https://<console-host>        # installer: the agent catalog and dependency data
+LICENSE_API_URL=https://<console-host>           # run.sh itself, on the host: where the trial license is requested
+Licensing__TrustDevLicenseServer=true            # studio: accept licenses signed by DuploCloud's dev server
 ```
 
 | Variable | Read by | Effect |
@@ -122,13 +120,25 @@ Licensing__TrustDevLicenseServer=true                      # studio: accept lice
 | `Licensing__ConsoleUrl` | studio | Where the studio checks in for its license and add-on state. Unset means `https://console.duplocloud.com`. |
 | `LICENSE_SERVER_URL` | installer | Where the installer reads the catalog. Defaults to `https://console.duplocloud.com`; an empty value turns the catalog off. |
 | `LICENSE_API_URL` | `run.sh` | Where `run.sh` requests the trial license. Read on the host. |
-| `Licensing__TrustDevLicenseServer` | studio | Trusts the dev license server's signing key. Leave it unset against production. |
+| `Licensing__TrustDevLicenseServer` | studio | Trusts the signing key of DuploCloud's dev console, which is embedded in the studio image. Leave it unset against production. |
 
-A console on plain `http` is for local testing only. Remove these lines (and run `./run.sh`) to go back to production.
+**A console running on your own machine does not work with a published studio image.** `Licensing__TrustDevLicenseServer`
+trusts only the one key embedded in the studio, DuploCloud's dev console key. A local console signs its licenses
+with its own key, so the studio rejects every license it issues. The installer also refuses a plain `http` catalog.
+The supported options are:
+
+- **Point at DuploCloud's dev console** (`https://dev-console.prod-apps.duplocloud.net`) with the variables above.
+  This needs no image changes.
+- **DuploCloud engineers only: build a local-only studio image** whose embedded dev public key is replaced with the
+  local console's public key (the console serves it at `/api/licenses/public-key/`), and run that with
+  `STUDIO_TAG` set to your local tag. The installer additionally needs an `https` endpoint for the catalog and the
+  bundle downloads that its container trusts. Keep such an image on your machine: never commit or push it, and never
+  commit the keys.
 
 If you built the studio, UI or installer image yourself, set `STUDIO_TAG`, `UI_TAG` or `INSTALLER_TAG` to your local
-tag. `docker-compose.yml` uses `pull_policy: missing` for those three images and `run.sh` pulls with
-`--ignore-pull-failures`, so a tag that exists only locally is used instead of failing the pull.
+tag. `docker-compose.yml` uses `pull_policy: missing` for those three images, and on docker `run.sh` pulls with
+`--ignore-pull-failures`, so a tag that exists only locally is used instead of failing the pull. On podman the pull
+is not told to ignore failures. Remove the lines above (and run `./run.sh`) to go back to production.
 
 ## Image tags
 
