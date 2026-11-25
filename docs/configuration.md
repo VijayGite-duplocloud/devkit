@@ -10,6 +10,7 @@ Everything the dev kit reads comes from `.env` in the repo root. Copy it from `.
 - [How `.env` is maintained](#how-env-is-maintained)
 - [Container runtime](#container-runtime)
 - [Licensing](#licensing)
+- [Pointing at a local console](#pointing-at-a-local-console)
 - [Image tags](#image-tags)
 - [Host ports](#host-ports)
 - [Knowledge Base](#knowledge-base)
@@ -99,6 +100,35 @@ Both `run.sh --reset` and `./stop.sh --wipe` leave the license alone — it is n
 If you already hold a license JWT, skip the whole flow with `./run.sh --license <jwt>`. Pass the bare token,
 with no surrounding quotes or line breaks: it is validated exactly as given, because it is stored exactly as
 given.
+
+## Pointing at a local console
+
+To test against a DuploCloud console running on your own machine (for example one serving agent dependencies and
+add-ons from a branch), point three components at it. Containers cannot reach your host's `localhost`, so they use
+`host.docker.internal`, which `docker-compose.yml` maps to the host on the studio and the installer
+(`extra_hosts: host.docker.internal:host-gateway`).
+
+Add these to `.env`, assuming the console listens on port 8000:
+
+```bash
+Licensing__ConsoleUrl=http://host.docker.internal:8000     # studio: license check-ins and the add-on catalog
+LICENSE_SERVER_URL=http://host.docker.internal:8000        # installer: the agent catalog and dependency data
+LICENSE_API_URL=http://localhost:8000                      # run.sh itself runs on the host, so plain localhost
+Licensing__TrustDevLicenseServer=true                      # studio: accept licenses signed by the dev server
+```
+
+| Variable | Read by | Effect |
+| --- | --- | --- |
+| `Licensing__ConsoleUrl` | studio | Where the studio checks in for its license and add-on state. Unset means `https://console.duplocloud.com`. |
+| `LICENSE_SERVER_URL` | installer | Where the installer reads the catalog. Defaults to `https://console.duplocloud.com`; an empty value turns the catalog off. |
+| `LICENSE_API_URL` | `run.sh` | Where `run.sh` requests the trial license. Read on the host. |
+| `Licensing__TrustDevLicenseServer` | studio | Trusts the dev license server's signing key. Leave it unset against production. |
+
+A console on plain `http` is for local testing only. Remove these lines (and run `./run.sh`) to go back to production.
+
+If you built the studio, UI or installer image yourself, set `STUDIO_TAG`, `UI_TAG` or `INSTALLER_TAG` to your local
+tag. `docker-compose.yml` uses `pull_policy: missing` for those three images and `run.sh` pulls with
+`--ignore-pull-failures`, so a tag that exists only locally is used instead of failing the pull.
 
 ## Image tags
 
