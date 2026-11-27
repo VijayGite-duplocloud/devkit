@@ -64,7 +64,7 @@ five methods, all returning RxJS Observables:
 
 | Method | Returns |
 | --- | --- |
-| `list()` | `AgentAddOnState[]` (`id`, `name`, `description`, `unlocked`, `purchaseUrl`, and more) |
+| `list()` | `AgentAddOnState[]` (`id`, `name`, `description`, `unlocked`, `purchaseUrl`, `purchaseStatus`, `trialEndsAt`, `cancelAt`, and more) |
 | `isUnlocked(id)` | `boolean` |
 | `purchaseUrl(id)` | `string \| null`, null when purchase is not available |
 | `refresh()` | `AgentAddOnState[]`, after a manual check-in with the console |
@@ -109,7 +109,7 @@ back. Opening the tab only after the HTTP response arrives is outside the click 
 
 | Agent (`duplo.samples.…`) | What it is |
 | --- | --- |
-| `addon-demo` | Has add-ons. `GET …/environment/extensions/addon-demo/features` returns `[{addOnId, name, unlocked}]` for every add-on `IAgentAddOns.List()` reports, and its page lists each as Locked or Unlocked with a Buy button. |
+| `addon-demo` | Has add-ons. `GET …/environment/extensions/addon-demo/features` returns `[{addOnId, name, unlocked}]` for every add-on `IAgentAddOns.List()` reports, and its page lists each as Locked, Unlocked, "Trial until Dec 9, 2026" or "Ends …" (the dates come from the UI token's `list()`, since the SDK record has none) with a Buy button on locked ones. |
 | `dep-demo` | Depends on `dep-free` (hard, free) and `dep-paid` (soft, paid). |
 | `dep-free` | Free, hard dependency of `dep-demo`. Depends on `dep-base` (hard, free). |
 | `dep-base` | Free, hard dependency of `dep-free`. |

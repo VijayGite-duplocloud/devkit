@@ -16,6 +16,12 @@ export interface AgentAddOnState {
   name: string;
   description?: string | null;
   unlocked: boolean;
+  /** The console's purchase status, e.g. "trialing" or "active". Null when there is no purchase. */
+  purchaseStatus?: string | null;
+  /** When the free trial ends (ISO 8601), set while purchaseStatus is "trialing". */
+  trialEndsAt?: string | null;
+  /** When a cancelled subscription ends (ISO 8601), if it is set to end. */
+  cancelAt?: string | null;
   purchaseUrl?: string | null;
 }
 

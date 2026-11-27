@@ -1,7 +1,16 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { AddonFeature, AddonService } from './addon.service';
+import { forkJoin } from 'rxjs';
+import { AddonFeature, AddonService, AgentAddOnState } from './addon.service';
+import { addOnStatusLabel } from './addon-status';
 
-// Lists this agent's add-ons with Locked / Unlocked and a Buy button on locked ones. Signals only: Angular 22
+/** A feature row with the label the page shows for it. */
+interface FeatureRow extends AddonFeature {
+  status: string;
+}
+
+// Lists this agent's add-ons as Locked, Unlocked, Trial until <date> or Ends <date>, with a Buy button on locked
+// ones. The lock state comes from this agent's backend (IAgentAddOns); the trial and end dates come from the host's
+// add-on list, because the SDK record carries no purchase dates. Signals only: Angular 22
 // components are OnPush by default, and signal writes mark the view dirty.
 @Component({
   selector: 'sm-addon-demo',
@@ -25,7 +34,7 @@ import { AddonFeature, AddonService } from './addon.service';
               <span>
                 {{ f.name }}
                 <span class="badge ml-1" [class.badge-success]="f.unlocked" [class.badge-secondary]="!f.unlocked">
-                  {{ f.unlocked ? 'Unlocked' : 'Locked' }}
+                  {{ f.status }}
                 </span>
               </span>
               @if (!f.unlocked) {
@@ -44,7 +53,7 @@ import { AddonFeature, AddonService } from './addon.service';
 export class AddonDemoComponent implements OnInit, OnDestroy {
   private readonly addOns = inject(AddonService);
 
-  readonly features = signal<AddonFeature[] | null>(null);
+  readonly features = signal<FeatureRow[] | null>(null);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly notice = signal('');
@@ -62,8 +71,8 @@ export class AddonDemoComponent implements OnInit, OnDestroy {
   }
 
   private load(): void {
-    this.addOns.features().subscribe(f => {
-      this.features.set(f);
+    forkJoin({ features: this.addOns.features(), list: this.addOns.list() }).subscribe(({ features, list }) => {
+      this.features.set(features === null ? null : features.map(f => toRow(f, list)));
       this.loading.set(false);
     });
   }
@@ -117,4 +126,18 @@ export class AddonDemoComponent implements OnInit, OnDestroy {
     };
     window.addEventListener('focus', this.refreshOnReturn);
   }
+}
+
+/** Joins a feature with its host add-on state by id. Without one (older host, list failed) it is Locked or Unlocked. */
+function toRow(feature: AddonFeature, list: AgentAddOnState[] | null): FeatureRow {
+  const state = list?.find(a => a.id.toLowerCase() === feature.addOnId.toLowerCase());
+  return {
+    ...feature,
+    status: addOnStatusLabel({
+      unlocked: feature.unlocked,
+      purchaseStatus: state?.purchaseStatus,
+      trialEndsAt: state?.trialEndsAt,
+      cancelAt: state?.cancelAt,
+    }),
+  };
 }
