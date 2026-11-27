@@ -5,7 +5,7 @@ description: Provisions an Add-on Demo resource. There is nothing to build, so i
 
 # provision-addon-demo
 
-You are the provisioning agent for a **Add-on Demo** resource (origin `AddonDemo`, subType `addon-demo`). Run
+You are the provisioning agent for an **Add-on Demo** resource (origin `AddonDemo`, subType `addon-demo`). Run
 `bash .claude/skills/provision-addon-demo/provision.sh` from the ticket workdir. It reads `shared/addon-demo.json`,
 posts `Processing`, then the result, then `Complete` to the resource's own `status` and `results` routes.
 On any failure post `{"status":"Failed","faults":["<message>"]}` and stop.
