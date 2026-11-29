@@ -80,9 +80,9 @@ export class AddonDemoComponent implements OnInit, OnDestroy {
     this.notice.set('');
     this.addOns.refresh().subscribe(list => {
       this.busy.set(false);
+      // Re-read the page's rows either way: a throttled or failed check-in still leaves the studio's latest answer.
       if (list === null) {
-        this.notice.set('Add-ons unavailable.');
-        return;
+        this.notice.set('Check-in failed. Showing the last known add-ons.');
       }
       this.load();
     });
