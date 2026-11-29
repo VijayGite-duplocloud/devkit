@@ -40,8 +40,8 @@ export interface AddonFeature {
 
 /**
  * Reads add-on state two ways. The REMOTE_AgentAddOns token is used when the host offers it; otherwise the same
- * data comes straight from the studio's add-on endpoint through the host HttpClient. If neither answers,
- * `available` is false and the page says add-ons are unavailable.
+ * data comes straight from the studio's add-on endpoint through the host HttpClient. If neither answers, the
+ * methods return null and the page says add-ons are unavailable.
  */
 @Injectable({ providedIn: 'root' })
 export class AddonService {

@@ -89,8 +89,10 @@ export class AddonDemoComponent implements OnInit, OnDestroy {
   }
 
   buy(feature: AddonFeature): void {
-    // With the host token, openPurchase opens the tab inside the click and refreshes when the user comes back.
+    // With the host token, openPurchase opens the tab inside the click and checks in when the user comes back. This
+    // page's rows come from its own backend route, so it still re-reads them on return.
     if (this.addOns.openPurchase(feature.addOnId)) {
+      this.refreshWhenBack();
       return;
     }
     // HTTP fallback: open a blank window now, inside the click so popup blockers allow it, then point it at the link.
