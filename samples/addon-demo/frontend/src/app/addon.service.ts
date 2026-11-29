@@ -30,6 +30,12 @@ export interface AddonFeature {
   addOnId: string;
   name: string;
   unlocked: boolean;
+  /** The console's purchase status, e.g. "trialing" or "active". Null when there is no purchase. */
+  purchaseStatus?: string | null;
+  /** When the free trial ends (ISO 8601), set while purchaseStatus is "trialing". */
+  trialEndsAt?: string | null;
+  /** When a cancelled subscription ends (ISO 8601), if it is set to end. */
+  cancelAt?: string | null;
 }
 
 /**
@@ -58,7 +64,7 @@ export class AddonService {
     return `/v1/aiservicedesk/extensions/${EXTENSION_ID}/add-ons`;
   }
 
-  /** The features this agent reports, with the lock state its backend sees. Null when the endpoint fails. */
+  /** The features this agent reports, with the lock state and trial or end date its backend sees. Null when the endpoint fails. */
   features(): Observable<AddonFeature[] | null> {
     const url = `/v1/aiservicedesk/user/data/workspaces/${this.workspaceId()}/environment/extensions/addon-demo/features`;
     return this.http.get(url).pipe(

@@ -44,8 +44,22 @@ public interface IAgentAddOns
     IReadOnlyList<AgentAddOnState> List();
 }
 
-public sealed record AgentAddOnState(Guid Id, string Name, string? Description, bool Unlocked, string? PurchaseUrl);
+public sealed record AgentAddOnState(
+    Guid Id,
+    string Name,
+    string? Description,
+    bool Unlocked,
+    string? PurchaseUrl,
+    string? PurchaseStatus = null,
+    DateTime? TrialEndsAt = null,
+    DateTime? CancelAt = null);
 ```
+
+`PurchaseStatus` is the console's purchase state, such as `trialing` or `active`, and null without a purchase.
+`TrialEndsAt` is when a trial ends and `CancelAt` is when a cancelled subscription ends, both in UTC and null when not
+set. An add-on on a trial or set to end is still `Unlocked` until that date. These three fields came after the first
+five, so they need an SDK built after they were added, and default to null so code that builds the record from the
+first five keeps compiling.
 
 `IsUnlocked` is false for an unknown id. The ids come from the console. Rather than hard-code them, read them from
 `List()` by name:
@@ -109,7 +123,7 @@ back. Opening the tab only after the HTTP response arrives is outside the click 
 
 | Agent (`duplo.samples.…`) | What it is |
 | --- | --- |
-| `addon-demo` | Has add-ons. `GET …/environment/extensions/addon-demo/features` returns `[{addOnId, name, unlocked}]` for every add-on `IAgentAddOns.List()` reports, and its page lists each as Locked, Unlocked, "Trial until Dec 9, 2026" or "Ends …" (the dates come from the UI token's `list()`, since the SDK record has none) with a Buy button on locked ones. |
+| `addon-demo` | Has add-ons. `GET …/environment/extensions/addon-demo/features` returns `[{addOnId, name, unlocked, purchaseStatus, trialEndsAt, cancelAt}]` for every add-on `IAgentAddOns.List()` reports, and its page lists each as Locked, Unlocked, "Trial until Dec 9, 2026" or "Ends …" from that route alone, with a Buy button on locked ones. |
 | `dep-demo` | Depends on `dep-free` (hard, free) and `dep-paid` (soft, paid). |
 | `dep-free` | Free, hard dependency of `dep-demo`. Depends on `dep-base` (hard, free). |
 | `dep-base` | Free, hard dependency of `dep-free`. |
