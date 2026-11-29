@@ -132,11 +132,13 @@ To test against a console that is not production, point at DuploCloud's dev cons
 
 A license is tied to the console that issued it, and `run.sh` only requests one when `.env` has none. So after
 adding the lines above, run `./run.sh --reset-license` to get a license from the new console. To go back to
-production, remove the lines and run `./run.sh --reset-license` again.
+production, remove the lines and restore your production license with `./run.sh --license <jwt>`: keep the token
+that the first `--reset-license` prints for this.
 
 If you built the studio, UI or installer image yourself, set `STUDIO_TAG`, `UI_TAG` or `INSTALLER_TAG` to your local
 tag. `docker-compose.yml` uses `pull_policy: missing` for those three images, so `docker compose pull` skips a tag that already
-exists locally instead of failing.
+exists locally instead of failing. podman-compose may not honour `pull_policy`, so on podman a tag that exists only
+locally can still fail the pull.
 
 ## Image tags
 
