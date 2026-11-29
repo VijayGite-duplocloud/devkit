@@ -82,7 +82,7 @@ export class AddonService {
     );
   }
 
-  /** Runs a manual check-in with the console and returns the fresh list. Null when unavailable. */
+  /** Re-reads the add-ons from the console (at most once every 30 seconds) and returns the list. Null when unavailable. */
   refresh(): Observable<AgentAddOnState[] | null> {
     const source: Observable<any> = this.token ? this.token.refresh() : this.http.post(`${this.addOnsUrl()}/refresh`, {});
     return source.pipe(

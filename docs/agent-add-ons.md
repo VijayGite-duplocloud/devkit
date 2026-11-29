@@ -83,7 +83,7 @@ five methods. The first four return RxJS Observables; `openPurchase` acts at onc
 | `list()` | `AgentAddOnState[]` (`id`, `name`, `description`, `unlocked`, `purchaseUrl`, `purchaseStatus`, `trialEndsAt`, `cancelAt`, and more) |
 | `isUnlocked(id)` | `boolean` |
 | `purchaseUrl(id)` | `string \| null`, null when purchase is not available |
-| `refresh()` | `AgentAddOnState[]`, after a manual check-in with the console |
+| `refresh()` | `AgentAddOnState[]`, after re-reading the add-ons from the console (at most once every 30 seconds) |
 | `openPurchase(id)` | Nothing. Opens the add-on's purchase link in a new tab and refreshes once when the user comes back to the window |
 
 Inject it as optional, so the agent still loads on a host without it:
@@ -97,8 +97,9 @@ When the token is absent, the same data is available over HTTP through the host 
 
 - `GET /v1/aiservicedesk/extensions/{extensionId}/add-ons` returns
   `[{id, name, description, unlocked, priceLabel, purchaseStatus, trialEndsAt, cancelAt, purchaseUrl}]`.
-- `POST /v1/aiservicedesk/extensions/{extensionId}/add-ons/refresh` runs a manual check-in (throttled to one every
-  five seconds) and returns the same list.
+- `POST /v1/aiservicedesk/extensions/{extensionId}/add-ons/refresh` re-reads the add-ons from the console and returns
+  the same list. Any signed-in user can call it, so it is throttled to one console read every 30 seconds per backend
+  instance; a call inside that window returns the current list without asking the console again.
 
 If neither answers, show "Add-ons unavailable" rather than an error.
 `samples/addon-demo/frontend/src/app/addon.service.ts` shows the token with the HTTP fallback in one place.
@@ -106,10 +107,11 @@ If neither answers, show "Add-ons unavailable" rather than an error.
 ## Purchase links
 
 `purchaseUrl` is where an administrator buys the add-on in the console. It is empty when checkout is disabled, and
-the SDK and the token both report that as null. Show the Buy button only on locked add-ons.
+the SDK and the token both report that as null. Only `http` and `https` links are passed on; anything else is
+dropped and reported as null. Show the Buy button only on locked add-ons.
 
 With the token, call `openPurchase(id)` from the click handler. It opens the tab inside the click, so popup blockers
-allow it, and checks in once the user returns to the window, so the token's add-on list updates without waiting for
+allow it, and refreshes once the user returns to the window, so the token's add-on list updates without waiting for
 the next check-in. If the page shows state from its own backend route, re-read that route when the window gets focus
 back too.
 
