@@ -108,6 +108,8 @@ against a console that serves agent dependencies and add-ons from a branch. Cont
 `localhost`, so a console on your machine is `host.docker.internal`, which `docker-compose.yml` maps to the host on
 the studio and the installer (`extra_hosts: host.docker.internal:host-gateway`).
 
+Add these lines to `.env`:
+
 ```bash
 Licensing__ConsoleUrl=https://<console-host>     # studio: license check-ins and the add-on catalog
 LICENSE_SERVER_URL=https://<console-host>        # installer: the agent catalog and dependency data
@@ -125,20 +127,16 @@ Licensing__TrustDevLicenseServer=true            # studio: accept licenses signe
 **A console running on your own machine does not work with a published studio image.** `Licensing__TrustDevLicenseServer`
 trusts only the one key embedded in the studio, DuploCloud's dev console key. A local console signs its licenses
 with its own key, so the studio rejects every license it issues. The installer also refuses a plain `http` catalog.
-The supported options are:
+To test against a console that is not production, point at DuploCloud's dev console (`CONSOLE_DEV_URL` in
+[releasing-extensions.md](releasing-extensions.md)) with the variables above. This needs no image changes.
 
-- **Point at DuploCloud's dev console** (`https://dev-console.prod-apps.duplocloud.net`) with the variables above.
-  This needs no image changes.
-- **DuploCloud engineers only: build a local-only studio image** whose embedded dev public key is replaced with the
-  local console's public key (the console serves it at `/api/licenses/public-key/`), and run that with
-  `STUDIO_TAG` set to your local tag. The installer additionally needs an `https` endpoint for the catalog and the
-  bundle downloads that its container trusts. Keep such an image on your machine: never commit or push it, and never
-  commit the keys.
+A license is tied to the console that issued it, and `run.sh` only requests one when `.env` has none. So after
+adding the lines above, run `./run.sh --reset-license` to get a license from the new console. To go back to
+production, remove the lines and run `./run.sh --reset-license` again.
 
 If you built the studio, UI or installer image yourself, set `STUDIO_TAG`, `UI_TAG` or `INSTALLER_TAG` to your local
-tag. `docker-compose.yml` uses `pull_policy: missing` for those three images, and on docker `run.sh` pulls with
-`--ignore-pull-failures`, so a tag that exists only locally is used instead of failing the pull. On podman the pull
-is not told to ignore failures. Remove the lines above (and run `./run.sh`) to go back to production.
+tag. `docker-compose.yml` uses `pull_policy: missing` for those three images, so `docker compose pull` skips a tag that already
+exists locally instead of failing.
 
 ## Image tags
 

@@ -15,8 +15,9 @@ license server), **not** in `manifest.json`. Do not add a `requires` key for eit
 ## Dependencies
 
 A dependency is either **hard** (the agent does not work without it) or **soft** (it works, with less). A dependency
-can itself be free or paid. When someone installs an agent, the console lists what else it needs: hard
-dependencies are installed with it. An agent that other agents hard-depend on cannot be removed until they are;
+can itself be free or paid. When someone installs an agent, the install window lists what else it needs, deepest
+first: hard dependencies are installed with it, and soft ones are offered as options. Install stays disabled until
+every paid hard dependency is owned. An agent that other agents hard-depend on cannot be removed until they are;
 removing one that others only soft-depend on asks for confirmation and then goes ahead. A paid
 dependency is bought from its own checkout link. Nothing about dependencies is visible to the agent's code.
 
@@ -35,7 +36,8 @@ supplied by the caller.
 ## Checking an add-on from the backend
 
 Inject `IAgentAddOns` from `Duplo.Ai.Studio.Extensibility`. It needs an SDK version that ships it, which the studio
-serves on its SDK feed like the rest of the SDK.
+serves on its SDK feed like the rest of the SDK. Against an older studio, a backend that uses it fails to compile
+with an unknown `IAgentAddOns` type; set `STUDIO_TAG` to a studio release that includes agent add-ons.
 
 ```csharp
 public interface IAgentAddOns
@@ -74,7 +76,7 @@ Gate behaviour on the backend. A locked button in the UI is a hint, not enforcem
 ## Showing add-ons in the UI
 
 Hosts that support add-ons provide the string token `REMOTE_AgentAddOns`, like the other `REMOTE_*` tokens. It has
-five methods, all returning RxJS Observables:
+five methods. The first four return RxJS Observables; `openPurchase` acts at once and returns nothing:
 
 | Method | Returns |
 | --- | --- |
@@ -107,8 +109,9 @@ If neither answers, show "Add-ons unavailable" rather than an error.
 the SDK and the token both report that as null. Show the Buy button only on locked add-ons.
 
 With the token, call `openPurchase(id)` from the click handler. It opens the tab inside the click, so popup blockers
-allow it, and refreshes the add-ons once the user returns to the window, so the lock state updates without waiting
-for the next check-in.
+allow it, and checks in once the user returns to the window, so the token's add-on list updates without waiting for
+the next check-in. If the page shows state from its own backend route, re-read that route when the window gets focus
+back too.
 
 Without the token, open a blank window synchronously in the click, then set its location once the link is fetched
 (`const tab = window.open('', '_blank'); … tab.location.href = url`), and call `refresh()` when the window gets focus
