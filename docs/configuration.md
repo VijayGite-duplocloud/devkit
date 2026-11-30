@@ -10,6 +10,7 @@ Everything the dev kit reads comes from `.env` in the repo root. Copy it from `.
 - [How `.env` is maintained](#how-env-is-maintained)
 - [Container runtime](#container-runtime)
 - [Licensing](#licensing)
+- [Pointing at a console other than production](#pointing-at-a-console-other-than-production)
 - [Image tags](#image-tags)
 - [Host ports](#host-ports)
 - [Knowledge Base](#knowledge-base)
@@ -53,7 +54,8 @@ bash -c 'source scripts/_runtime.sh; echo "using: $(runtime_detect)"'
 ```
 
 ```bash
-RUNTIME=podman        # docker | podman
+# docker | podman
+RUNTIME=podman
 ```
 
 An explicitly requested runtime that turns out to be unusable is a **hard error**, not a fallback —
@@ -99,6 +101,50 @@ Both `run.sh --reset` and `./stop.sh --wipe` leave the license alone — it is n
 If you already hold a license JWT, skip the whole flow with `./run.sh --license <jwt>`. Pass the bare token,
 with no surrounding quotes or line breaks: it is validated exactly as given, because it is stored exactly as
 given.
+
+## Pointing at a console other than production
+
+The studio, the installer and `run.sh` each read the console's address from the environment, so you can test
+against a console that serves agent dependencies and add-ons from a branch. Containers cannot reach your host's
+`localhost`, so a console on your machine is `host.docker.internal`, which `docker-compose.yml` maps to the host on
+the studio and the installer (`extra_hosts: host.docker.internal:host-gateway`).
+
+Add these lines to `.env`. Keep each comment on its own line: `run.sh` reads a value up to the end of its line, so a
+comment after a value becomes part of it.
+
+```bash
+# studio: license check-ins and the add-on catalog
+Licensing__ConsoleUrl=https://<console-host>
+# installer: the agent catalog and dependency data
+LICENSE_SERVER_URL=https://<console-host>
+# run.sh itself, on the host: where the trial license is requested
+LICENSE_API_URL=https://<console-host>
+# studio: accept licenses signed by DuploCloud's dev server
+Licensing__TrustDevLicenseServer=true
+```
+
+| Variable | Read by | Effect |
+| --- | --- | --- |
+| `Licensing__ConsoleUrl` | studio | Where the studio checks in for its license and add-on state. Unset means `https://console.duplocloud.com`. |
+| `LICENSE_SERVER_URL` | installer | Where the installer reads the catalog. Defaults to `https://console.duplocloud.com`; an empty value turns the catalog off. |
+| `LICENSE_API_URL` | `run.sh` | Where `run.sh` requests the trial license. Read on the host. |
+| `Licensing__TrustDevLicenseServer` | studio | Trusts the signing key of DuploCloud's dev console, which is embedded in the studio image. Leave it unset against production. |
+
+**A console running on your own machine does not work with a published studio image.** `Licensing__TrustDevLicenseServer`
+trusts only the one key embedded in the studio, DuploCloud's dev console key. A local console signs its licenses
+with its own key, so the studio rejects every license it issues. The installer also refuses a plain `http` catalog.
+To test against a console that is not production, point at DuploCloud's dev console (`CONSOLE_DEV_URL` in
+[releasing-extensions.md](releasing-extensions.md)) with the variables above. This needs no image changes.
+
+A license is tied to the console that issued it, and `run.sh` only requests one when `.env` has none. So after
+adding the lines above, run `./run.sh --reset-license` to get a license from the new console. To go back to
+production, remove the lines and restore your production license with `./run.sh --license <jwt>`: keep the token
+that the first `--reset-license` prints for this.
+
+If you built the studio, UI or installer image yourself, set `STUDIO_TAG`, `UI_TAG` or `INSTALLER_TAG` to your local
+tag. `docker-compose.yml` uses `pull_policy: missing` for those three images, so `docker compose pull` skips a tag that already
+exists locally instead of failing. podman-compose may not honour `pull_policy`, so on podman a tag that exists only
+locally can still fail the pull.
 
 ## Image tags
 

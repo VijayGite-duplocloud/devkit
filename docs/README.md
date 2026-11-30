@@ -10,6 +10,7 @@ reader takes.
 | [architecture.md](architecture.md) | How the studio, agent, UI, xterm, and Mongo fit together, and how the hot-load loop works |
 | [configuration.md](configuration.md) | Every `.env` variable — default, effect, and which are managed for you |
 | [cli-reference.md](cli-reference.md) | `run.sh`, `stop.sh`, `logs.sh`, and every script in `scripts/` — flags and behavior |
+| [agent-add-ons.md](agent-add-ons.md) | Paid add-ons inside an agent (`IAgentAddOns`, `REMOTE_AgentAddOns`, purchase links), agent dependencies, and the sample agents for both |
 | [releasing-extensions.md](releasing-extensions.md) | What `release.yml` releases, signs and registers through the release-extension action, releasing to your own portal, and the extra steps inside DuploCloud's own organizations |
 | [upgrading.md](upgrading.md) | Taking framework updates, and how image-tag pinning works |
 | [troubleshooting.md](troubleshooting.md) | Symptoms, causes, fixes |

@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "1.0",
+  "id": "duplo.samples.dep-demo",
+  "name": "Dependency Demo",
+  "version": "0.1.0",
+  "agent": "Infrastructure",
+
+  "sdkVersion": "REPLACED_BY_SKILL_FROM_sdk-version_ENDPOINT",
+  "backend": {
+    "assemblyDir": "duplo.samples.dep-demo/0.1.0/backend",
+    "entryAssembly": "Duplo.Extension.DepDemo.dll"
+  },
+
+  "resources": [
+    {
+      "ticketOriginType": "DepDemo",
+      "restSegment": "extensions/dep-demos",
+      "subType": "dep-demo",
+      "archetype": "typed",
+      "entityType": "Duplo.Extension.DepDemo.DepDemo",
+      "specType": "Duplo.Extension.DepDemo.DepDemoSpec",
+      "resultType": "Duplo.Extension.DepDemo.DepDemoResult",
+      "hooksType": "Duplo.Extension.DepDemo.DepDemoHooks",
+      "serviceType": "Duplo.Extension.DepDemo.DepDemoService"
+    }
+  ],
+
+  "skills": [
+    { "folder": "duplo.samples.dep-demo/0.1.0/skills/provision-dep-demo", "isBuiltIn": true }
+  ],
+  "skillMappings": [
+    { "originType": "DepDemo", "subType": "dep-demo", "skillNames": ["provision-dep-demo"], "timeout": { "provision": 300, "deprovision": 120 } }
+  ],
+
+  "frontend": {
+    "remote": {
+      "remoteName": "duploExtensionDepDemo",
+      "remoteEntry": "/v1/aiservicedesk/extensions/duplo.samples.dep-demo/fe/remoteEntry.json",
+      "exposedModule": "./Extension",
+      "type": "module"
+    },
+    "menus": [
+      {
+        "id": "duplo.samples.dep-demo-dep-demo",
+        "title": "Dependency Demo",
+        "type": "item",
+        "matIcon": "puzzle",
+        "relativeUrl": "extensions/dep-demos",
+        "order": 60
+      }
+    ],
+    "routes": [
+      { "path": "extensions/dep-demos", "resourceType": "DepDemo", "subType": "dep-demo" }
+    ]
+  }
+}
