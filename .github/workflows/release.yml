@@ -161,7 +161,7 @@ jobs:
         with:
           # Each side has its own console, keys and bucket. main is prod; dev and rc are the non-prod side.
           console-api-key: ${{ secrets[env.PROD == 'true' && 'CONSOLE_API_KEY' || 'CONSOLE_DEV_API_KEY'] }}
-          console-url: ${{ env.PROD == 'true' && (vars.CONSOLE_URL || 'https://console.duplocloud.com') || (vars.CONSOLE_DEV_URL || 'https://dev-console.prod-apps.duplocloud.net') }}
+          console-url: ${{ env.PROD == 'true' && (vars.CONSOLE_URL || 'https://console.duplocloud.com') || (vars.CONSOLE_DEV_URL || 'https://console.dev-secure.duplocloud.net') }}
           console-team: ${{ vars.CONSOLE_TEAM }}
           # Indexed by name rather than chosen with && ||, which falls through to the dev value when the prod one is unset.
           signing-key: ${{ secrets[env.PROD == 'true' && 'CONSOLE_SIGNING_KEY' || 'CONSOLE_DEV_SIGNING_KEY'] }}

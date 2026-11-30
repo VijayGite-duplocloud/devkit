@@ -133,8 +133,8 @@ Licensing__TrustDevLicenseServer=true
 **A console running on your own machine does not work with a published studio image.** `Licensing__TrustDevLicenseServer`
 trusts only the one key embedded in the studio, DuploCloud's dev console key. A local console signs its licenses
 with its own key, so the studio rejects every license it issues. The installer also refuses a plain `http` catalog.
-To test against a console that is not production, point at DuploCloud's dev console (`CONSOLE_DEV_URL` in
-[releasing-extensions.md](releasing-extensions.md)) with the variables above. This needs no image changes.
+To test against a console that is not production, point at DuploCloud's dev console,
+`https://console.dev-secure.duplocloud.net`, with the variables above. This needs no image changes.
 
 A license is tied to the console that issued it, and `run.sh` only requests one when `.env` has none. So after
 adding the lines above, run `./run.sh --reset-license` to get a license from the new console. To go back to

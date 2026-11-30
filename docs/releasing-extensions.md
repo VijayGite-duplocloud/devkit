@@ -45,7 +45,7 @@ DuploCloud beyond that key.
 ## Releasing from dev and RC
 
 A push to `main` releases to the prod console and the prod bucket. In DuploCloud's organizations a push to `dev` or
-`rc` releases the same way to the non-prod side: the dev console at `https://dev-console.prod-apps.duplocloud.net`
+`rc` releases the same way to the non-prod side: the dev console at `https://console.dev-secure.duplocloud.net`
 and the non-prod bundle bucket, which dev and RC portals install from through the dev license server. The run is the
 same action with a different console, different keys and a channel. The repository variable `CONSOLE_DEV_URL`
 overrides the console default, the way `CONSOLE_URL` does on `main`; the bucket is not an input on this side, since
@@ -196,7 +196,7 @@ organization variables:
 | `CONSOLE_DEV_API_KEY` | Secret, granted per repository | The dev console's API key, used on `dev` and `rc` in place of `CONSOLE_API_KEY` |
 | `CONSOLE_DEV_SIGNING_KEY` | Secret, granted per repository | The dev console publisher's private key PEM, used on `dev` and `rc` |
 | `CONSOLE_DEV_SIGNING_CERT` | Organization variable | The dev console publisher's certificate |
-| `CONSOLE_DEV_URL` | Repository variable, optional | The dev console's URL. Defaults to `https://dev-console.prod-apps.duplocloud.net` |
+| `CONSOLE_DEV_URL` | Repository variable, optional | The dev console's URL. Defaults to `https://console.dev-secure.duplocloud.net` |
 
 `release.yml` hands the side's values to the action. In these organizations the action fails the job before the
 build when the signing key, the certificate, the ArmDot license, the bot token or the console key is missing,
