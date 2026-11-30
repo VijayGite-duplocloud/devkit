@@ -24,7 +24,7 @@ The authoring manual is the 21 numbered guides in
 naming, architecture, the authoring path, base classes, hooks, custom actions, registration, scope
 credentials, parent/child and menus, the SDK API, deprovisioning, enrichment and live state, current user,
 forms and wizards, error handling, opt-in Ask AI sessions, the hand-written result content, access control,
-the detail-page shell, the UI library and theming. They are the source of truth, and the `/duplo-extension`
+the detail-page shell, the UI library and theming. They are the source of truth, and the `/duplo-agent`
 authoring command reads them directly. To bring an older agent to the Light / Dark theme, use the
 [`duplo-extension-theme-migration`](../.claude/skills/duplo-extension-theme-migration/SKILL.md) skill.
 

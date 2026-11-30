@@ -160,7 +160,7 @@ The agent answering questions is half of the dev kit. The other half is that you
 Agents to the platform — your own form, your own list and detail views, your
 own provisioning — and hot-load them into the stack you already have running, with no restart.
 
-You do not write that by hand. `/duplo-extension` in Claude Code interviews you, plans it, and builds
+You do not write that by hand. `/duplo-agent` in Claude Code interviews you, plans it, and builds
 it. What you build here is small, real, and needs no cloud credentials at all: a **domain WHOIS
 lookup**. You type a domain name, the agent looks it up on the public internet, and the platform shows
 you the answer as structured fields — registrar, expiry date, name servers, DNSSEC, status codes —
@@ -176,12 +176,12 @@ cd my-agent
 ```
 
 Start Claude Code there. It picks up the `.claude/` directory in this repo, which is what makes the
-`/duplo-extension` command and its authoring skill available. If prompted, choose `Yes, I trust this folder`.
+`/duplo-agent` command and its authoring skill available. If prompted, choose `Yes, I trust this folder`.
 
 ### b. Run the command
 
 ```
-/duplo-extension
+/duplo-agent
 ```
 
 It probes your platform first, then asks where to build:
@@ -337,6 +337,6 @@ its own form, its own views, its own provisioning, live without a restart.
   something real: an S3 security posture dashboard that scans your account and reports what is
   misconfigured
 - [`.claude/skills/duplo-extension-dev/reference/`](../.claude/skills/duplo-extension-dev/reference) —
-  the authoring manual, 20 guides, and the source of truth `/duplo-extension` reads
+  the authoring manual, 20 guides, and the source of truth `/duplo-agent` reads
 - [`samples/`](../samples) — six worked agents to copy patterns from
 - [troubleshooting.md](troubleshooting.md) — when something breaks

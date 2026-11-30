@@ -17,7 +17,7 @@ Run the DuploCloud Agentic Platform on your laptop in containers, then build you
 - **Your own resource types.** Not plugins bolted on the side — they get a REST API, a portal UI, and a
   provisioning workflow, exactly like the built-in types.
 - **Hot-load, no restart.** Build, deploy, and the new type is live in the UI seconds later.
-- **AI-guided authoring.** `/duplo-extension` in Claude Code scaffolds and builds an Agent from a
+- **AI-guided authoring.** `/duplo-agent` in Claude Code scaffolds and builds an Agent from a
   plain-language requirement.
 
 ## Quick start
@@ -56,7 +56,7 @@ region against six security rules, charts the violations over time, and fixes th
 | `run.sh` `stop.sh` `logs.sh` | Lifecycle |
 | `scripts/` | Build, deploy, register, and upgrade |
 | `samples/` | Worked reference Agents |
-| `.claude/` | The `/duplo-extension` authoring command, its skill, and 20 reference guides |
+| `.claude/` | The `/duplo-agent` authoring command, its skill, and 20 reference guides |
 | `extensions/terraform/` | The real, shipping **Terraform agent** — source, fetched once by `run.sh`, disconnected from git and yours to modify |
 | `extensions/<name>/` | **Yours** (subject to our and any third party's rights in the underlying software and technology upon which they are built). The one thing an upgrade never touches |
 

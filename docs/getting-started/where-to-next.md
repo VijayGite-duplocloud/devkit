@@ -14,7 +14,7 @@ still applies.
 The guide you have just finished gets one agent running. It does not teach the agent model.
 That is the 20 numbered guides in
 [`.claude/skills/duplo-extension-dev/reference/`](../../.claude/skills/duplo-extension-dev/reference),
-and **they are the source of truth** — the `/duplo-extension` authoring command reads them directly,
+and **they are the source of truth** — the `/duplo-agent` authoring command reads them directly,
 so what they say is what gets built.
 
 | Guide | Reach for it when |

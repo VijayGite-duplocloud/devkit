@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the extension intake that /duplo-extension and the in-product Extension ticket both run:
+# Checks the extension intake that /duplo-agent and the in-product Extension ticket both run:
 # the questions put to the user are in plain words, the command takes its questions from the skill,
 # and the skill's file references point at real paths.
 #

@@ -40,7 +40,7 @@ else
 fi
 
 echo "==> Done. This repo is now yours."
-echo "    • author agents under extensions/<name>/  (or run /duplo-extension in Claude Code)"
+echo "    • author agents under extensions/<name>/  (or run /duplo-agent in Claude Code)"
 echo "    • build:   ./scripts/build-extension.sh extensions/<name>   (or ./scripts/build-all.sh)"
 echo "    • upgrade the framework later: ./scripts/upgrade_dev_kit.sh --version <branch|tag|commit>"
 echo "    • push:    git push -u origin main"

@@ -22,7 +22,7 @@ conversation with **sales@duplocloud.net**, not an issue here.
   [CLI reference](docs/cli-reference.md), and taking framework updates in
   [upgrading](docs/upgrading.md).
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** covers how to verify a change you've made to the framework.
-- **The `/duplo-extension` skill and the reference docs under `.claude/`** answer most "how do I
+- **The `/duplo-agent` skill and the reference docs under `.claude/`** answer most "how do I
   build X" questions — they are the same material the authoring agent reads.
 - **The samples under `samples/`** are worked examples. If you're stuck on a pattern, one of them
   probably does it.

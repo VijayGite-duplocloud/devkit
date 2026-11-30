@@ -53,10 +53,10 @@ if [ ! -d extensions ] || [ -z "$(ls -A extensions 2>/dev/null)" ]; then
     cp -r samples/helloworld "$DEST"
     rm -rf "$DEST"/dist "$DEST"/frontend/node_modules "$DEST"/backend/bin "$DEST"/backend/obj \
            "$DEST"/backend/sdk-packages "$DEST"/frontend/.angular 2>/dev/null || true
-    echo "    seeded $DEST from samples/helloworld (run /duplo-extension to reshape it, or edit by hand)"
+    echo "    seeded $DEST from samples/helloworld (run /duplo-agent to reshape it, or edit by hand)"
   else
     mkdir -p "$DEST"
-    printf '%s\n' "# Your agent" "" "Run \`/duplo-extension\` in Claude Code to scaffold here, or copy a sample from \`samples/\`." > "$DEST/README.md"
+    printf '%s\n' "# Your agent" "" "Run \`/duplo-agent\` in Claude Code to scaffold here, or copy a sample from \`samples/\`." > "$DEST/README.md"
     echo "    created empty $DEST (placeholder)"
   fi
 fi
@@ -65,7 +65,7 @@ fi
 "$(dirname "$0")/change_git_owner.sh" "$REMOTE" $([ "$KEEP_HISTORY" = 1 ] && echo --keep-history)
 
 echo "==> Done. This repo is now yours."
-echo "    • author your agent in $DEST  (or run /duplo-extension in Claude Code)"
+echo "    • author your agent in $DEST  (or run /duplo-agent in Claude Code)"
 echo "    • add more agents later under extensions/<another-name>/"
 echo "    • build one:  ./scripts/build-extension.sh $DEST"
 echo "    • build all:  ./scripts/build-all.sh"

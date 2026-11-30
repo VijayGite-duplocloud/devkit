@@ -1,4 +1,4 @@
-Requirements for live runs of the extension intake (`/duplo-extension`, and Studio → Add extension).
+Requirements for live runs of the extension intake (`/duplo-agent`, and Studio → Add extension).
 What each run should show is in `docs/superpowers/plans/2026-11-16-plain-language-intake.md`, Task 6.
 
 - `a-jenkins-full.md`: every template section filled; only the name, inputs and outputs get confirmed.

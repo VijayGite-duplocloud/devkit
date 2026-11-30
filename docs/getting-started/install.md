@@ -51,10 +51,10 @@ pulls from the official dev-kit URL, whatever you re-point your remote to in the
        your remote : git@github.com:<your-github-user>/<your-repo>.git
        devkit src  : https://github.com/duplocloud/devkit @ <commit-sha>
        history     : FRESH (rm -rf .git; new init)
-       seeded extensions/helloworld from samples/helloworld (run /duplo-extension to reshape it, or edit by hand)
+       seeded extensions/helloworld from samples/helloworld (run /duplo-agent to reshape it, or edit by hand)
    ==> Changing git owner → git@github.com:<your-github-user>/<your-repo>.git
    ==> Done. This repo is now yours.
-       • author your agent in extensions/helloworld  (or run /duplo-extension in Claude Code)
+       • author your agent in extensions/helloworld  (or run /duplo-agent in Claude Code)
        • add more agents later under extensions/<another-name>/
        • build one:  ./scripts/build-extension.sh extensions/helloworld
        • build all:  ./scripts/build-all.sh

@@ -1,7 +1,7 @@
 # 4. Build your first agent
 
 **What you'll do:** build **s3-guard** — an S3 security posture dashboard — by describing it to
-`/duplo-extension` in Claude Code, and load it into the platform you already have running.
+`/duplo-agent` in Claude Code, and load it into the platform you already have running.
 
 **What you need first:** [2. Connect AWS](connect-aws.md) — the `aws-readonly` scope, attached to the
 `agent-dev` workspace. The scan on this page reads a real AWS account through that scope, so it is
@@ -52,7 +52,7 @@ group in the left navigation, with **Overview** and **Security Scans** in it.
 
 ![The S3 Guard group open in the left navigation, showing Overview and Security Scans](../images/s3guard-nav.png)
 
-You do not write any of this by hand. `/duplo-extension` interviews you, plans it, and builds it.
+You do not write any of this by hand. `/duplo-agent` interviews you, plans it, and builds it.
 
 ## 4.2 Open Claude Code in the dev kit
 
@@ -68,17 +68,17 @@ Leave the browser tab open; you come back to it in [4.6](#46-see-it-in-the-porta
 2. Start Claude Code **in that directory**.
 
    That matters. Claude Code picks up the `.claude/` directory in this repo, and that directory is the
-   only reason `/duplo-extension` exists — it is defined in
+   only reason `/duplo-agent` exists — it is defined in
    [`.claude/commands/duplo-extension.md`](../../.claude/commands/duplo-extension.md), and it hands off
    to the `duplo-extension-dev` skill, which reads the authoring guides in
    [`.claude/skills/duplo-extension-dev/reference/`](../../.claude/skills/duplo-extension-dev/reference)
    as it builds. Started anywhere else, Claude Code knows nothing about this dev kit and the command is
    not there.
 
-## 4.3 Run `/duplo-extension`
+## 4.3 Run `/duplo-agent`
 
 ```text
-/duplo-extension
+/duplo-agent
 ```
 
 Before it asks you anything, it probes the platform: it reads `DUPLO_TARGET` from `.env` and checks

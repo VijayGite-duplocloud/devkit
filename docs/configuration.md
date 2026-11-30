@@ -170,7 +170,7 @@ Ready and can be browsed from the UI, but each document upload fails.
 
 ## Build and deploy target
 
-Where `/duplo-extension` and everything in `scripts/` builds and deploys to. Resolved by
+Where `/duplo-agent` and everything in `scripts/` builds and deploys to. Resolved by
 `scripts/_target.sh`.
 
 | Variable | Default | Effect |
@@ -178,7 +178,7 @@ Where `/duplo-extension` and everything in `scripts/` builds and deploys to. Res
 | `DUPLO_TARGET` | `local` | `local` uses this dev-kit stack at `localhost:$STUDIO_PORT`, authenticated with `DUPLO_ADMIN_TOKEN`. `remote` targets an existing DuploCloud platform. |
 | `DUPLO_HOST` | *(empty)* | **Remote only, required.** The DuploCloud AI studio base URL — the host serving `/v1/aiservicedesk`. Use https, with no trailing path. |
 | `DUPLO_TOKEN` | *(empty)* | **Remote only, required.** An Administrator bearer token for that platform. |
-| `DUPLO_WORKSPACE_ID` | *(empty)* | Remote only. The workspace to author against. If blank, `/duplo-extension` lists the remote's workspaces and asks. |
+| `DUPLO_WORKSPACE_ID` | *(empty)* | Remote only. The workspace to author against. If blank, `/duplo-agent` lists the remote's workspaces and asks. |
 
 With `DUPLO_TARGET=remote`, a missing value fails fast:
 

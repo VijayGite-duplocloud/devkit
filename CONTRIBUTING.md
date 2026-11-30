@@ -49,7 +49,7 @@ There is no unit test suite; verification means exercising the real stack. Match
 | `scripts/`, `run.sh`, `stop.sh` | `./run.sh --reset`, then build **and** deploy a sample end to end |
 | `samples/<name>/` | `./scripts/build-extension.sh` on that sample, then deploy and create one in the UI |
 | A sample frontend | `npm ci && npm run build` in that `frontend/` directory |
-| `.claude/` skill or reference docs | Run `/duplo-extension` and confirm the guidance still matches reality |
+| `.claude/` skill or reference docs | Run `/duplo-agent` and confirm the guidance still matches reality |
 | `docker-compose.yml`, `nginx/` | `./stop.sh --wipe && ./run.sh` from a clean slate |
 
 To exercise a framework change against a sample, copy it into `extensions/` and build there:
