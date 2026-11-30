@@ -54,7 +54,8 @@ bash -c 'source scripts/_runtime.sh; echo "using: $(runtime_detect)"'
 ```
 
 ```bash
-RUNTIME=podman        # docker | podman
+# docker | podman
+RUNTIME=podman
 ```
 
 An explicitly requested runtime that turns out to be unusable is a **hard error**, not a fallback —
@@ -108,13 +109,18 @@ against a console that serves agent dependencies and add-ons from a branch. Cont
 `localhost`, so a console on your machine is `host.docker.internal`, which `docker-compose.yml` maps to the host on
 the studio and the installer (`extra_hosts: host.docker.internal:host-gateway`).
 
-Add these lines to `.env`:
+Add these lines to `.env`. Keep each comment on its own line: `run.sh` reads a value up to the end of its line, so a
+comment after a value becomes part of it.
 
 ```bash
-Licensing__ConsoleUrl=https://<console-host>     # studio: license check-ins and the add-on catalog
-LICENSE_SERVER_URL=https://<console-host>        # installer: the agent catalog and dependency data
-LICENSE_API_URL=https://<console-host>           # run.sh itself, on the host: where the trial license is requested
-Licensing__TrustDevLicenseServer=true            # studio: accept licenses signed by DuploCloud's dev server
+# studio: license check-ins and the add-on catalog
+Licensing__ConsoleUrl=https://<console-host>
+# installer: the agent catalog and dependency data
+LICENSE_SERVER_URL=https://<console-host>
+# run.sh itself, on the host: where the trial license is requested
+LICENSE_API_URL=https://<console-host>
+# studio: accept licenses signed by DuploCloud's dev server
+Licensing__TrustDevLicenseServer=true
 ```
 
 | Variable | Read by | Effect |
