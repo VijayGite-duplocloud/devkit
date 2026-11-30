@@ -1387,7 +1387,7 @@ echo "    UI access granted to $EMAIL (permission set $PS) — re-login if the w
 
 # ── register + attach the agent to the agent-dev workspace (idempotent) ──────
 # Provisioning tickets are assigned from the workspace's agent list, so the workspace needs an agent.
-echo "==> Registering + attaching the AI agent to agent-dev workspace…"
+echo "==> Registering + attaching the AI agent to $WS_NAME workspace…"
 ./scripts/register-agent.sh "$WS" || echo "    (agent registration failed — run ./scripts/register-agent.sh $WS manually)"
 
 # ── starter devops skill + persona, attached to the workspace (idempotent) ───────
@@ -1395,7 +1395,7 @@ echo "==> Registering + attaching the AI agent to agent-dev workspace…"
 # Skill → Persona → Workspace chain. Both are adopted by name on later runs, never rewritten, so
 # whatever you edit in the UI survives. Non-fatal, like the agent/LLM/KB registrations around it.
 PERSONA_LINE=""
-echo "==> Registering + attaching 'devops' persona to agent-dev workspace…"
+echo "==> Registering + attaching 'devops' persona to $WS_NAME workspace…"
 if ./scripts/register-persona.sh "$WS"; then
   PERSONA_LINE="
   Persona   devops (skill: devops) → attached — edit both under AI Admin → Skills / Personas"
