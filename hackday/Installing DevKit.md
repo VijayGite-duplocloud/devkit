@@ -26,7 +26,7 @@ running platform with no restart. You describe what you want in plain language a
 | --- | --- |
 | **Docker** with Compose v2 | The standalone `docker-compose` v1 binary does **not** work |
 | **Python 3** on your `PATH` | `run.sh` uses it as its `.env` editor and JSON parser |
-| **Claude Code** | This is how you build the agent — `/duplo-extension` lives in the repo's `.claude/` |
+| **Claude Code** | This is how you build the agent — `/duplo-agent` lives in the repo's `.claude/` |
 | **An LLM key** | An Anthropic `sk-ant-…` key, **or** AWS credentials with Bedrock access, **or** an Anthropic-compatible gateway (OpenRouter, Bifrost, LiteLLM) |
 | **An email address you can read** | Work or personal both work; privacy-relay and disposable domains are **rejected** — see the callout in step 2 |
 | **Four free ports** | `4210`, `60031`, `27018`, `6061`, plus `6333` for Qdrant |
@@ -49,7 +49,7 @@ cd my-agent
 ```
 
 **2. Adopt the clone into your own repo.** This points `origin` at your repository and seeds your first
-extension directory — do it now so your Hack Day work has somewhere to live.
+agent directory — do it now so your Hack Day work has somewhere to live.
 
 ```bash
 ./scripts/init-project.sh git@github.com:<your-github-user>/<your-repo>.git
@@ -89,7 +89,7 @@ Before you close the laptop, confirm all three:
 
 - [ ] `docker compose ps` shows every service **Up**
 - [ ] <http://localhost:4210> loads and you can sign in
-- [ ] You land with the **`extension-dev`** workspace selected
+- [ ] You land with the **`agent-dev`** workspace selected
 
 If all three pass, you're ready for Hack Day.
 
@@ -107,7 +107,7 @@ Start Claude Code in that directory — it picks up the repo's `.claude/` direct
 authoring command available. Then:
 
 ```
-/duplo-extension
+/duplo-agent
 ```
 
 It probes your platform, asks **local or remote** (choose **local**), then interviews you about what you

@@ -393,7 +393,7 @@ same gate fails a renamed extension that keeps the template's setup names (`hw-s
 
 ## Build, package, load
 
-The `duplo-extension-dev` skill (`../SKILL.md`) does this — both inside an Extension provisioning ticket and on
+The `duplo-extension-dev` skill (`../SKILL.md`) does this - both inside an Agent provisioning ticket and on
 your local machine:
 
 1. `GET …/extensions/sdk-version` → pin; `GET …/extensions/sdk-bundle` → unzip to `backend/sdk-packages`.

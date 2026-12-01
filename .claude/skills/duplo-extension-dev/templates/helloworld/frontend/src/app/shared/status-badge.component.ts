@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-// Self-contained status badge for extension list/detail views, in the Extension Studio's Template-G shape:
+// Self-contained status badge for extension list/detail views, in the Agent Studio's Template-G shape:
 // a soft (badge-light-*) square-cornered 6px badge with a 6px currentColor dot in front of the label —
 // NOT the Vuexy pill, which is the pre-G look.
 //

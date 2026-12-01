@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the extension intake that /duplo-extension and the in-product Extension ticket both run:
+# Checks the extension intake that /duplo-agent and the in-product Extension ticket both run:
 # the questions put to the user are in plain words, the command takes its questions from the skill,
 # and the skill's file references point at real paths.
 #
@@ -68,11 +68,11 @@ t "the four always-ask guesses ride the pause when they are all the batch holds,
 if talking | grep -q "ride the pause" && talking | grep -qi "its name"; then ok
 else bad "no 'ride the pause' exception or no name in What you'll get"; fi
 
-t "Agent is always asked, offers a position, and a new section always gets an order"
-if talking | grep -q 'Always ask:\*\* the Name, Agent,' \
-   && talking | grep '^| Agent |' | grep -q 'just above \*\*Settings\*\*' \
+t "Nav section is always asked, offers a position, and a new section always gets an order"
+if talking | grep -q 'Always ask:\*\* the Name, Nav section,' \
+   && talking | grep '^| Nav section |' | grep -q 'just above \*\*Settings\*\*' \
    && grep -q 'always\*\* the object form with an order' "$SKILL"; then ok
-else bad "Agent not always asked, no position offered, or a new section may omit its order"; fi
+else bad "Nav section not always asked, no position offered, or a new section may omit its order"; fi
 
 t "Technical details is the one place checklist terms reach the user"
 talking | grep -q 'except under \*\*Technical details\*\*' && ok || bad "never-say rule has no Technical details exception"

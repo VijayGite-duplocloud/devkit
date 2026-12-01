@@ -29,7 +29,7 @@ export interface RailCallout {
 }
 
 // The Template-G right rail of a detail page: `Lifecycle` (phase timeline + Track status), `Attached`
-// (counts / facts), and an optional data-derived callout. Mirrors the Extension Studio page's <aside
+// (counts / facts), and an optional data-derived callout. Mirrors the Agent Studio page's <aside
 // class="g-rail"> — the host element is the rail column of the page's .g-cols grid.
 //
 // "Track status" lives HERE, inside the lifecycle card, not in a page footer: it opens the provisioning
