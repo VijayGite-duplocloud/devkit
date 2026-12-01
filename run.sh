@@ -1138,7 +1138,8 @@ setenv AIStudio__IsMasterDisabled true
 # pin:false (so it keeps following registry updates), and waits for the installer to report it installed
 # (EXT_INSTALL_TIMEOUT, default 300s).
 # DUPLOAI-5960: Cloud Setup is no longer auto-installed; uncomment it (or run
-# ./scripts/install-extensions.sh com.duplocloud.cloud-setup) to get it back.
+# ./scripts/install-extensions.sh com.duplocloud.cloud-setup) to get it back. Uncommenting it also means flipping
+# list_defined in tests/test-run-install-extensions.sh, which asserts the entry is absent.
 DEVKIT_EXTENSIONS=(
   # com.duplocloud.cloud-setup   # Cloud Setup, the ticket's Cloud Deployment Agent (manifest id; its agent id 99104691-… is not an install key)
 )
