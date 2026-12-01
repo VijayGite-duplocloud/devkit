@@ -92,8 +92,7 @@ On an EC2 host the provider prompt first probes whether the instance role can ac
     makes it selectable from the `extension-dev` workspace, and creates the empty `devkit-docs` collection.
     Never fatal — a Knowledge Base that did not configure does not stop the platform coming up.
 17. Installs the default extensions listed by manifest id in `run.sh`'s `DEVKIT_EXTENSIONS` from the extension
-    registry (`scripts/install-extensions.sh`). The list is empty today (Cloud Setup, `com.duplocloud.cloud-setup`, is
-    commented out, so this step prints "nothing to install"); for each listed id it refreshes the registry catalog,
+    registry (`scripts/install-extensions.sh`), today Cloud Setup (`com.duplocloud.cloud-setup`): refreshes the registry catalog,
     installs the version the installer offers, and waits for the installer to finish (up to
     `EXT_INSTALL_TIMEOUT`, default 300 seconds, per extension). An id the catalog doesn't list, or offers no
     version of, is skipped. Never fatal — an extension that did not install does not stop the platform coming up.
