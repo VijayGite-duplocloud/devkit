@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks run.sh installs its default extensions (DUPLOAI-4813): DEVKIT_EXTENSIONS no longer holds Cloud Setup (DUPLOAI-5960),
+# Checks run.sh installs its default extensions (DUPLOAI-4813): DEVKIT_EXTENSIONS holds Cloud Setup (the ticket's Cloud Deployment Agent),
 # scripts/install-extensions.sh is called with it after the Knowledge Base step and before the portal step, a failure
 # can't stop run.sh, and the "Platform ready" banner reports it. The same list becomes Extensions__DefaultIds before
 # the stack starts (DUPLOAI-5854).
@@ -16,17 +16,17 @@ echo "run.sh default-extension wiring:"
 t "syntax: run.sh is syntactically valid"
 if bash -n run.sh 2>/dev/null; then ok; else bad "bash -n run.sh failed"; exit 1; fi
 
-t "list_defined: DEVKIT_EXTENSIONS does not auto-install Cloud Setup (DUPLOAI-5960); every entry a bare manifest id"
+t "list_defined: DEVKIT_EXTENSIONS holds Cloud Setup's manifest id (com.duplocloud.cloud-setup); every entry a bare manifest id"
 DEVKIT_EXTENSIONS=()
 eval "$(awk '/^DEVKIT_EXTENSIONS=\(/,/^\)/' run.sh | tr -d '\r')"
 okids=1
 # No @version (the installer only takes the version it offers) and never the agent UUID, which installs nothing.
-for e in ${DEVKIT_EXTENSIONS[@]+"${DEVKIT_EXTENSIONS[@]}"}; do
+for e in "${DEVKIT_EXTENSIONS[@]}"; do
   [[ "$e" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || okids=0
   [[ "$e" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] && okids=0
 done
-if [ "$okids" = 1 ] \
-   && ! printf '%s\n' "${DEVKIT_EXTENSIONS[@]+"${DEVKIT_EXTENSIONS[@]}"}" | grep -qx 'com.duplocloud.cloud-setup'; then ok
+if [ "${#DEVKIT_EXTENSIONS[@]}" -gt 0 ] && [ "$okids" = 1 ] \
+   && printf '%s\n' "${DEVKIT_EXTENSIONS[@]}" | grep -qx 'com.duplocloud.cloud-setup'; then ok
 else bad "DEVKIT_EXTENSIONS=(${DEVKIT_EXTENSIONS[*]})"; fi
 
 t "call_is_non_fatal: the install runs as an if/elif-condition, so set -e can't stop run.sh"
