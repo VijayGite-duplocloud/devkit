@@ -46,8 +46,8 @@
 #
 # On completion it has: obtained a trial license for your admin email (Licensing__Token in .env),
 # pulled+started the stack, minted a permanent admin API token into .env
-# (DUPLO_ADMIN_TOKEN), created a 'extension-dev' workspace (EXTENSION_DEV_WORKSPACE_ID), and installed the
-# default extensions from the registry (DEVKIT_EXTENSIONS). All values persist in .env.
+# (DUPLO_ADMIN_TOKEN), created a 'extension-dev' workspace (EXTENSION_DEV_WORKSPACE_ID), and installed any
+# default extensions from the registry (DEVKIT_EXTENSIONS, empty by default). All values persist in .env.
 set -euo pipefail
 cd "$(dirname "$0")"
 ENV=.env
@@ -1137,8 +1137,10 @@ setenv AIStudio__IsMasterDisabled true
 # (renameable). No @version: the script refreshes the catalog, installs the build the installer offers with
 # pin:false (so it keeps following registry updates), and waits for the installer to report it installed
 # (EXT_INSTALL_TIMEOUT, default 300s).
+# DUPLOAI-5960: Cloud Setup is no longer auto-installed; uncomment it (or run
+# ./scripts/install-extensions.sh com.duplocloud.cloud-setup) to get it back.
 DEVKIT_EXTENSIONS=(
-  com.duplocloud.cloud-setup   # Cloud Setup, the ticket's Cloud Deployment Agent (manifest id; its agent id 99104691-… is not an install key)
+  # com.duplocloud.cloud-setup   # Cloud Setup, the ticket's Cloud Deployment Agent (manifest id; its agent id 99104691-… is not an install key)
 )
 # DUPLOAI-5854: the studio serves these ids with isDefault, so the portal's Get Started page doesn't take one for an
 # agent you installed. Written here, before `compose up`, because the studio reads .env only when its container is
