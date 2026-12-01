@@ -53,6 +53,7 @@ plus focused mode references. Pick by the problem you have:
 | [`passthrough-configmap`](../../samples/passthrough-configmap) | Passthrough mode: a Kubernetes ConfigMap created, updated, and deleted synchronously on CRUD — no agent, no worker |
 | [`worker-appstack`](../../samples/worker-appstack) | Worker mode against real cloud objects: a Deployment plus a Service, reconciled in dependency order by a background worker with retries |
 | [`worker-compute`](../../samples/worker-compute) | Worker mode for work that is not a cloud object at all — two numbers in, sum and product out, no scope required |
+| [`addon-demo` and `dep-*`](../agent-add-ons.md#the-sample-agents) | Small agents for paid add-ons inside an agent and for agent dependencies, set up against a console; see [agent-add-ons.md](../agent-add-ons.md) |
 
 Every sample builds with a plain `npm install` + `npm run build`. There is no `ng serve` dev shell: an
 extension frontend is a remote loaded into the portal, not a standalone app, so the loop is
