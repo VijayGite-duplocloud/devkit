@@ -190,8 +190,8 @@ Settle before building (derive, else ask — **after** listening):
   scaffold ships), under a parent entity (child resources), or grouped under the agent's own category node. Does
   any **custom endpoint** need an explicitly granted **named action** instead of plain CRUD (restart / console /
   credential-minting / apply-infrastructure)? — [18-access-control](reference/18-access-control.md).
-- **Menu placement** — the items it adds **inside** its left-nav section, or **no menu**. With an **Agent** (below),
-  the Agent decides the section, and every top-level `menus[]` node lands under it, so settle only the item titles
+- **Menu placement** - the items it adds **inside** its left-nav section, or **no menu**. With a **Nav section** (below),
+  that field decides the section, and every top-level `menus[]` node lands under it, so settle only the item titles
   and their order within the section. Without
   one, placement is by **title**: a **new top-level group** (e.g. `Jenkins`, `GCP`) or **nested under an existing
   section** (e.g. `Infrastructure`). Default to its own group and state it in the summary; ask only when the

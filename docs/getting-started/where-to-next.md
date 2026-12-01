@@ -21,14 +21,14 @@ so what they say is what gets built.
 | --- | --- |
 | [`00-naming.md`](../../.claude/skills/duplo-extension-dev/reference/00-naming.md) | Before anything else. REST segments, Mongo collection prefixes, and identifier rules that `build-extension.sh` validates and rejects |
 | [`01-architecture.md`](../../.claude/skills/duplo-extension-dev/reference/01-architecture.md) | You want the provisioning architecture end to end before writing code |
-| [`02-authoring-guide.md`](../../.claude/skills/duplo-extension-dev/reference/02-authoring-guide.md) | You are writing a straightforward extension and want the common path |
+| [`02-authoring-guide.md`](../../.claude/skills/duplo-extension-dev/reference/02-authoring-guide.md) | You are writing a straightforward agent and want the common path |
 | [`03-base-classes.md`](../../.claude/skills/duplo-extension-dev/reference/03-base-classes.md) | You need to know what the SDK base classes already do for you before overriding them |
 | [`04-hooks.md`](../../.claude/skills/duplo-extension-dev/reference/04-hooks.md) | You need to intervene in the lifecycle — which hook fires when, and what it may change |
 | [`05-custom-actions.md`](../../.claude/skills/duplo-extension-dev/reference/05-custom-actions.md) | Your resource needs to do something that is not create/read/update/delete |
 | [`06-registration.md`](../../.claude/skills/duplo-extension-dev/reference/06-registration.md) | You are wiring the manifest, or reconciling in-platform vs local registration and SDK versions |
 | [`07-scope-credentials.md`](../../.claude/skills/duplo-extension-dev/reference/07-scope-credentials.md) | Your provisioning needs the cloud or cluster credentials behind the scope it was given |
 | [`08-parent-child-and-menus.md`](../../.claude/skills/duplo-extension-dev/reference/08-parent-child-and-menus.md) | One resource owns many of another, or you want nested left-hand menu entries |
-| [`09-result-templates.md`](../../.claude/skills/duplo-extension-dev/reference/09-result-templates.md) | You found a `view-template.json` in an older extension and want to know why it must go |
+| [`09-result-templates.md`](../../.claude/skills/duplo-extension-dev/reference/09-result-templates.md) | You found a `view-template.json` in an older agent and want to know why it must go |
 | [`10-sdk-api.md`](../../.claude/skills/duplo-extension-dev/reference/10-sdk-api.md) | You are calling cloud or Kubernetes APIs from your C# — the `Duplo.Ai.Studio.Extensibility.Infra` surface |
 | [`11-deprovisioning.md`](../../.claude/skills/duplo-extension-dev/reference/11-deprovisioning.md) | You need deletion to be correct — it differs per provisioning mode |
 | [`12-enrichment-and-live-state.md`](../../.claude/skills/duplo-extension-dev/reference/12-enrichment-and-live-state.md) | The detail view should show real current infrastructure state, not just what was persisted at create |

@@ -47,7 +47,7 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  # (compose interpolates the uid into the volume name) rather than sharing a pair. The alternative —
  # relaxing the umask so uids can share — cannot be contained to /cache: umask is process-global, so it
  # would also make the build's output in the bind-mounted /work world-writable, including node_modules/
- # and the extension.zip we hand to the user.
+ # and the agent.zip we hand to the user.
  && mkdir -p /cache/nuget /cache/npm \
  && chmod 777 /cache /cache/nuget /cache/npm \
  # The .NET 10 CLI takes a named mutex on its first run and throws "cannot open the device or file
