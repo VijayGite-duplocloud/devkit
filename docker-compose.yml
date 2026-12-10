@@ -114,7 +114,7 @@ services:
   # secret, so no host port is published.
   installer:
     # Defaults to .env.example's pin, so `docker compose up` before run.sh copies INSTALLER_TAG into .env still starts.
-    image: quay.io/duplocloud/helpdesk-installer:${INSTALLER_TAG:-main-0f401169}
+    image: quay.io/duplocloud/duplo-ai-installer:${INSTALLER_TAG:-main-0f401169}
     pull_policy: missing
     restart: unless-stopped
     environment:
@@ -297,7 +297,7 @@ services:
       - ui_release:/out
 
   duplo-ui:
-    image: quay.io/duplocloud/duplo-ai-helpdesk-ui:${UI_TAG}
+    image: quay.io/duplocloud/duplo-ai-ui:${UI_TAG}
     pull_policy: missing
     restart: unless-stopped
     ports:

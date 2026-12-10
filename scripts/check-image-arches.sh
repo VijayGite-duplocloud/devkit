@@ -28,9 +28,9 @@ REQUIRED_ARCHES=(amd64 arm64)
 IMAGES=(
   "duplocloud/backend:STUDIO_TAG"
   "duplocloud/duplo-agent:AGENT_TAG"
-  "duplocloud/duplo-ai-helpdesk-ui:UI_TAG"
+  "duplocloud/duplo-ai-ui:UI_TAG"
   "duplocloud/duplo-xterm:XTERM_TAG"
-  "duplocloud/helpdesk-installer:INSTALLER_TAG"
+  "duplocloud/duplo-ai-installer:INSTALLER_TAG"
 )
 
 # _tag_value <VAR> [<file>] -> the value of VAR= in <file> (default .env.example), or empty.

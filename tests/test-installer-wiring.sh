@@ -20,7 +20,7 @@ TAG="$(grep -E '^INSTALLER_TAG=' .env.example | head -1 | cut -d= -f2-)"
 # The compose default is what a `docker compose up` runs until run.sh adopts INSTALLER_TAG into .env, so it has to stay
 # .env.example's pin.
 t "compose defines an installer service on the published installer image, defaulting to .env.example's pin"
-IMAGE="quay.io/duplocloud/helpdesk-installer:\${INSTALLER_TAG:-$TAG}"
+IMAGE="quay.io/duplocloud/duplo-ai-installer:\${INSTALLER_TAG:-$TAG}"
 if awk '/^  installer:$/{f=1;next} f&&/^  [a-z]/{exit} f' "$COMPOSE" | grep -qxF "    image: $IMAGE"; then ok
 else bad "no installer service with image $IMAGE"; fi
 
@@ -36,8 +36,8 @@ t "run.sh adopts INSTALLER_TAG through DEFAULT_KEYS"
 if grep -E '^DEFAULT_KEYS=' run.sh | grep -qw INSTALLER_TAG; then ok; else bad "INSTALLER_TAG is not in DEFAULT_KEYS"; fi
 
 t "the image architecture check covers the installer image"
-if grep -q '"duplocloud/helpdesk-installer:INSTALLER_TAG"' scripts/check-image-arches.sh; then ok
-else bad "scripts/check-image-arches.sh IMAGES has no helpdesk-installer line"; fi
+if grep -q '"duplocloud/duplo-ai-installer:INSTALLER_TAG"' scripts/check-image-arches.sh; then ok
+else bad "scripts/check-image-arches.sh IMAGES has no duplo-ai-installer line"; fi
 
 # A bind source the runtime has to create comes out root-owned under rootful docker on Linux, and then neither
 # fetch-terraform-extension.sh nor a build can write extensions/.
@@ -284,7 +284,7 @@ def out(label, good, detail=""):
 def unset(k):
     return env.get(k) in (None, "")
 if mode == "set":
-    out("installer image follows INSTALLER_TAG", inst.get("image") == "quay.io/duplocloud/helpdesk-installer:fixture-tag",
+    out("installer image follows INSTALLER_TAG", inst.get("image") == "quay.io/duplocloud/duplo-ai-installer:fixture-tag",
         inst.get("image"))
     for k, v in (("INSTALLER_PLATFORM", "compose"), ("INSTALLER_BACKEND_URL", "http://duplo-ai-studio:60021"),
                  ("INSTALLER_STATE_DIR", "/var/lib/installer"), ("INSTALLER_LOCAL_DIR", "/extensions")):
