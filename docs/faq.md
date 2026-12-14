@@ -74,8 +74,9 @@ Yes. Set `DUPLO_TARGET=remote` with `DUPLO_HOST` and `DUPLO_TOKEN` (an Administr
 
 ### Can I run it on Windows, WSL, or an ARM Mac?
 
-- **ARM Macs (Apple Silicon)** — yes. The studio image is amd64-only and runs under emulation;
-  `STUDIO_PLATFORM=linux/amd64` in `.env.example` handles this. Expect it to be slower than native.
+- **ARM Macs (Apple Silicon)** — yes, natively. The studio tags the kit pins publish arm64 alongside amd64
+  and the platform is unpinned, so the native image is pulled and nothing is emulated. A feature-branch tag
+  built for amd64 only (passed with `--studio-tag`) still runs emulated.
 - **Windows and WSL** — use WSL 2 with Ubuntu and run everything from inside it. Docker Compose v2 and
   `python3` are the only hard requirements and the scripts are POSIX shell. See
   [Windows: set up WSL](getting-started/windows-wsl.md).

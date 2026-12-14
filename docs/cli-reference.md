@@ -77,7 +77,8 @@ On an EC2 host the provider prompt first probes whether the instance role can ac
    studio still running from before the upgrade keeps a working password until the next step recreates it.
    Then `docker compose up -d`.
 9. Waits up to ~4.5 minutes for the studio to answer on `/healthz` — an anonymous route, because this
-   happens before the admin token exists.
+   happens before the admin token exists. If the studio container exits or keeps restarting meanwhile, or the
+   wait times out, it stops with the container's exit code and the last 30 lines of its log.
 10. Mints a permanent admin API token into `DUPLO_ADMIN_TOKEN`, revoking its own prior `dev-kit-admin`
     tokens first (the server caps active tokens per user at 10).
 11. Creates the `agent-dev` workspace if absent.

@@ -68,9 +68,11 @@ services:
     image: quay.io/duplocloud/backend:${STUDIO_TAG}
     # A locally built tag is not in the registry: use it when present instead of failing the pull.
     pull_policy: missing
-    # Feature-branch studio images are built amd64-only (arm64 is built on main). On Apple Silicon
-    # this runs under emulation. Override per-arch by setting STUDIO_PLATFORM in .env.
-    platform: ${STUDIO_PLATFORM:-linux/amd64}
+    # No platform pin: every studio release publishes amd64 and arm64, so this resolves natively from
+    # the manifest, the same as every other service here. A feature-branch tag built amd64-only still
+    # pulls on arm64 and runs emulated. Set STUDIO_PLATFORM in .env only to force a specific arch (an
+    # amd64-only private mirror, say), which on Apple Silicon then needs Rosetta.
+    platform: ${STUDIO_PLATFORM:-}
     restart: unless-stopped
     ports:
       - "${STUDIO_PORT:-60021}:60021"
@@ -351,8 +353,8 @@ services:
     image: ${BUILDER_IMAGE:-quay.io/duplocloud/duplo-extension-builder@sha256:b38ad019ca9dfdbd314afbd296f48d8ea00f4c6a606aaa2da824a7ddd7f5a74e}
     # Unset by default, so the build runs on the host's native architecture. Set BUILDER_PLATFORM only
     # to force one (e.g. linux/amd64 if a publish ever ends up amd64-only) — an unset value is dropped
-    # by compose, whereas copying duplo-ai-studio's linux/amd64 default would silently emulate a .NET
-    # build on Apple Silicon.
+    # by compose, the same as duplo-ai-studio, where an amd64 default would silently emulate .NET on
+    # Apple Silicon.
     platform: ${BUILDER_PLATFORM:-}
     # The ids that make dist/ come out owned by the invoking user, exported by scripts/_builder.sh.
     # NOT always `id -u`: under rootless podman the caller is already mapped to uid 0 inside the user

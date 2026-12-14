@@ -253,6 +253,9 @@ runtime_builder_ids() {
 # dropped. COMPOSE_PROJECT_NAME overrides it, for both implementations.
 runtime_compose_project() {
   if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then printf '%s' "$COMPOSE_PROJECT_NAME"; return; fi
+  # compose reads it from .env too, so a value set only there must still name the project.
+  local fromenv; fromenv="$(_runtime_clean "$(_runtime_envv COMPOSE_PROJECT_NAME)")"
+  if [ -n "$fromenv" ]; then printf '%s' "$fromenv"; return; fi
   basename "$PWD" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g'
 }
 
@@ -446,100 +449,47 @@ runtime_rosetta_active() {
   return 1
 }
 
-# _runtime_machine_vmtype -> the VMType of the machine this run would talk to, or empty.
+# One-time migration of the studio platform pin. Until this release the kit shipped
+# STUDIO_PLATFORM=linux/amd64 as a tracked default, because the studio image was amd64-only. Every
+# release now publishes both arches, so the correct value is no pin at all.
 #
-# The impure half of the provider question, split out for the same reason as runtime_rosetta_active: it
-# needs podman and a machine, and the policy that consumes it must be testable without either. Same
-# machine-selection rule as runtime_machine_check (running, else default, else first) so both checks
-# always talk about the same VM. Anything unreadable is empty, never a guess.
-_runtime_machine_vmtype() {
-  command -v podman  >/dev/null 2>&1 || { printf ''; return; }
-  command -v python3 >/dev/null 2>&1 || { printf ''; return; }
-  podman machine list --format json 2>/dev/null | python3 -c '
-import json, sys
-try:
-    ms = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-if not isinstance(ms, list) or not ms:
-    sys.exit(0)
-m = next((x for x in ms if x.get("Running")), None) \
-    or next((x for x in ms if x.get("Default")), None) \
-    or ms[0]
-sys.stdout.write(str(m.get("VMType") or ""))
-' 2>/dev/null || printf ''
-}
+# run.sh's adoption mechanism cannot carry this on its own: it skips keys the example ships blank
+# (`[ -z "$ex" ] && continue`), so blanking STUDIO_PLATFORM in .env.example would leave every existing
+# user pinned to amd64 forever. Hence an explicit removal.
+#
+# Conservative by design. The line goes only when .env still holds the old default AND the lock agrees
+# that is what was last applied — i.e. the user never touched it. Every other combination is left exactly
+# as found, and runtime_rosetta_check then explains it rather than overriding a deliberate choice.
+# Idempotent, and silent unless it actually changes the file. Paths are arguments so the policy is
+# testable without a real .env.
+runtime_migrate_studio_platform() { # <env-file> <lock-file>
+  local envf="${1-}" lockf="${2-}" cur base tmp
+  [ -n "$envf" ] && [ -f "$envf" ] || return 0
 
-# _runtime_machine_conf_provider -> the [machine] provider in containers.conf, or empty.
-_runtime_machine_conf_provider() {
-  local f="${CONTAINERS_CONF:-$HOME/.config/containers/containers.conf}"
-  [ -f "$f" ] || { printf ''; return; }
-  # Same [machine]-table scan as _runtime_rosetta_conf_state: header to the next [section] or EOF.
-  local block
-  block="$(awk '/^[[:space:]]*\[machine\][[:space:]]*(#.*)?$/{f=1;next} /^[[:space:]]*\[/{f=0} f' "$f" 2>/dev/null)"
-  [ -n "$block" ] || { printf ''; return; }
-  # _runtime_clean strips quotes BEFORE trimming whitespace, so ` "applehv"` (the leading space `cut`
-  # leaves behind) would keep its quotes. Trim the left side first and the quote is what it sees.
-  local v
-  v="$(printf '%s' "$block" | grep -E '^[[:space:]]*provider[[:space:]]*=' | tail -1 | cut -d= -f2-)"
-  v="${v#"${v%%[![:space:]]*}"}"
-  _runtime_clean "$v"
-}
+  cur="$(_runtime_clean "$(grep -E '^STUDIO_PLATFORM=' "$envf" 2>/dev/null | head -1 | cut -d= -f2-)")"
+  [ "$cur" = linux/amd64 ] || return 0
+  base="$(_runtime_clean "$(grep -E '^STUDIO_PLATFORM=' "$lockf" 2>/dev/null | head -1 | cut -d= -f2-)")"
+  [ "$base" = linux/amd64 ] || return 0
 
-# _runtime_machine_provider -> applehv | libkrun | <whatever else> | empty
-#
-# Which machine provider is in effect, resolved the way podman resolves it: the environment override
-# first, then containers.conf, then — for a machine that already exists — what it was actually created
-# as. The last one matters because the provider is fixed at `podman machine init`: editing the config
-# afterwards changes what the NEXT machine would be, not this one, so the config alone would cheerfully
-# report applehv for a libkrun VM that is running right now.
-#
-# This exists because Rosetta is an applehv feature. Upstream's LibKrunStubber.GetRosetta returns false
-# unconditionally, so `rosetta = true` under libkrun is read, discarded, and leaves no trace anywhere
-# except the missing binfmt handler — which is exactly the symptom runtime_rosetta_check already sees
-# and, until now, mis-diagnosed as "you forgot to restart the machine".
-_runtime_machine_provider() {
-  local p
-  # An existing machine answers first, and outranks both config sources: `podman machine init
-  # --provider applehv` does NOT write containers.conf, so the two disagree the moment anyone passes
-  # that flag — and it is the running VM, not the file, that this run will talk to. Reading the file
-  # first would blame libkrun for a healthy applehv machine and advise destroying it, which is the
-  # same class of wrong answer this function exists to stop.
-  p="$(_runtime_machine_vmtype)"
-  # No machine yet: both remaining sources describe what the NEXT one would be, in podman's own order.
-  [ -n "$p" ] || p="$(_runtime_clean "${CONTAINERS_MACHINE_PROVIDER:-}")"
-  [ -n "$p" ] || p="$(_runtime_machine_conf_provider)"
-  printf '%s' "$p"
-}
+  tmp="$(mktemp)" || return 0
+  # grep exits 1 when it selects no lines, which is fine. Anything above that (a read error, a full disk) must
+  # leave .env alone: it holds the master key, the mongo password and a license that is not re-issued.
+  local rc=0
+  grep -v '^STUDIO_PLATFORM=' "$envf" > "$tmp" 2>/dev/null || rc=$?
+  if [ "$rc" -gt 1 ]; then rm -f "$tmp"; return 0; fi
+  # Rewrite in place (keeps the file's mode and any symlink). The redirect truncates .env before cat runs, so a
+  # failed copy is undone from a backup taken first.
+  cp -p "$envf" "$envf.studio-platform.bak" 2>/dev/null || { rm -f "$tmp"; return 0; }
+  if ! cat "$tmp" > "$envf"; then
+    cat "$envf.studio-platform.bak" > "$envf" 2>/dev/null
+    rm -f "$tmp"
+    echo "==> Could not remove the stale STUDIO_PLATFORM pin from .env (write failed); .env restored unchanged." >&2
+    return 0
+  fi
+  rm -f "$tmp" "$envf.studio-platform.bak"
 
-# _runtime_rosetta_conf_state -> absent | no-machine | no-key | disabled | enabled
-#
-# What containers.conf currently says about Rosetta, so the remediation can be specific. It has to be,
-# because the obvious advice is actively harmful: appending a second `[machine]` table to a file that
-# already has one is a TOML duplicate-key error, and podman then refuses to do ANYTHING —
-#
-#   Failed to obtain podman configuration: parsing containers.conf: toml: line 11:
-#   Key 'machine' has already been defined.
-#
-# — which is a worse place to be than the missing Rosetta we were trying to fix. The `enabled` state
-# matters just as much: config that is already right means the machine simply has not been restarted
-# since, and telling someone to re-add a key they already have sends them looking in the wrong place.
-#
-# CONTAINERS_CONF is podman's own override for this path, so honouring it keeps us reading the same
-# file podman will, and lets the tests point at a fixture.
-_runtime_rosetta_conf_state() {
-  local f="${CONTAINERS_CONF:-$HOME/.config/containers/containers.conf}"
-  [ -f "$f" ] || { printf 'absent'; return; }
-  # The [machine] table runs from its header to the next [section] header or EOF.
-  local block
-  block="$(awk '/^[[:space:]]*\[machine\][[:space:]]*(#.*)?$/{f=1;next} /^[[:space:]]*\[/{f=0} f' "$f" 2>/dev/null)"
-  [ -n "$block" ] || { grep -qE '^[[:space:]]*\[machine\][[:space:]]*(#.*)?$' "$f" 2>/dev/null \
-      && { printf 'no-key'; return; }; printf 'no-machine'; return; }
-  case "$(printf '%s' "$block" | grep -E '^[[:space:]]*rosetta[[:space:]]*=' | tail -1)" in
-    *true*)  printf 'enabled' ;;
-    *false*) printf 'disabled' ;;
-    *)       printf 'no-key' ;;
-  esac
+  echo "==> Removed the STUDIO_PLATFORM=linux/amd64 pin from .env: studio images now publish arm64 too,"
+  echo "    so the platform resolves natively. Set it again only to force a specific arch."
 }
 
 # runtime_rosetta_check -> 0 when there is nothing to complain about, 1 when an amd64 studio image is
@@ -548,23 +498,32 @@ _runtime_rosetta_conf_state() {
 # Why this is a hard failure and not a note: QEMU user-mode cannot run the studio's .NET runtime. It
 # aborts inside MapControllers() with SIGABRT, the container stays "Up" because the crash does not take
 # PID 1 down promptly, /healthz never answers, and run.sh then spends 4.5 minutes on a dot loop before
-# failing with "Login failed" — a message about credentials, for a problem that has nothing to do with
+# timing out, where older kits went on to "Login failed" — a message about credentials, for a problem that has nothing to do with
 # them. Every layer of that is silent or misleading, so it is caught here instead.
+#
+# Studio images now publish arm64 alongside amd64, so this is no longer a Rosetta configuration problem
+# to be walked through — it is a stale pin to be removed. The check therefore fires only on an EXPLICIT
+# amd64 STUDIO_PLATFORM: unset resolves natively from the manifest and needs no translation. The six-branch
+# containers.conf remediation and the libkrun/applehv provider diagnosis that used to live here are gone
+# with the pin that made them necessary.
+#
+# It is still needed, because an explicit pin still happens: a stale .env this migration declined to touch,
+# and a private or mirrored registry that genuinely carries amd64 only. The second case cannot be fixed by
+# unsetting anything, so the message covers both.
 #
 # Scoped tightly, because Rosetta is only ever relevant to one combination:
 #   - docker is not checked: Docker Desktop provides Rosetta itself, with nothing to configure.
-#   - a non-amd64 studio platform needs no translation at all.
+#   - an unset or non-amd64 studio platform needs no translation at all.
 #   - a non-arm64 host needs no translation to run amd64.
-# Anything it cannot determine returns 0. Like runtime_machine_check, this exists to replace a baffling
-# failure with a clear one, never to become a new way for the kit to refuse to start.
+# Anything it cannot determine returns 0 — never a new way for the kit to refuse to start.
 runtime_rosetta_check() {
   [ "${RUNTIME:-}" = podman ] || return 0
 
   local plat host rc
-  # Same precedence as runtime_requested: environment wins over .env. The fallback matches the compose
-  # default (`platform: ${STUDIO_PLATFORM:-linux/amd64}`), so an unset value is amd64 here too.
+  # Same precedence as runtime_requested: environment wins over .env. Unset means no compose pin, which
+  # resolves natively from the manifest — so there is nothing to translate and nothing to check.
   plat="$(_runtime_clean "${STUDIO_PLATFORM:-$(_runtime_envv STUDIO_PLATFORM)}")"
-  [ -n "$plat" ] || plat=linux/amd64
+  [ -n "$plat" ] || return 0
   case "$plat" in *amd64*|*x86_64*) ;; *) return 0 ;; esac
 
   host="$(_runtime_host_arch)"
@@ -573,99 +532,103 @@ runtime_rosetta_check() {
   runtime_rosetta_active; rc=$?
   [ "$rc" = 1 ] || return 0
 
-  # The remediation depends on what containers.conf already says. This is not polish: telling someone to
-  # append `[machine]` to a file that already has that table produces a TOML duplicate-key error, and
-  # podman then refuses to run at all ("Key 'machine' has already been defined") — strictly worse than
-  # the missing Rosetta. And when the key is already correct, the file is not the problem: the machine
-  # simply has not been restarted since it was set.
-  local conf_path conf_dir fix provider after
-  conf_path="${CONTAINERS_CONF:-$HOME/.config/containers/containers.conf}"
-  conf_dir="$(dirname "$conf_path")"
-  provider="$(_runtime_machine_provider)"
-
-  # The provider outranks every conf state, because under anything but applehv the rosetta key is read
-  # and thrown away: "your config is already correct, just restart" is then advice that cannot ever come
-  # true, and the person dutifully recreates the machine again and again with the same result.
-  if [ -n "$provider" ] && [ "$provider" != applehv ]; then
-    fix="The machine provider is '$provider', and Rosetta is an applehv feature. podman's $provider
-backend reports Rosetta as unavailable whatever containers.conf says, so a 'rosetta = true'
-there is read and discarded — which is why this looks like a config that ought to work.
-
-Set BOTH keys under the SINGLE existing [machine] section of
-$conf_path
-— never add a second [machine] header, TOML rejects a duplicate table and podman then
-refuses to run at all:
-
-    [machine]
-    provider = \"applehv\"
-    rosetta  = true"
-    after="Then recreate the machine. The PROVIDER, unlike the rosetta key, is written at
-'podman machine init' and never revisited, so it cannot be changed in place.
-Recreating DESTROYS that VM's images and volumes:
-
-    podman machine stop
-    podman machine rm -f
-    podman machine init --provider applehv --cpus 4 -m 8192 --disk-size 100
-    podman machine start
-    ./run.sh"
-  else
-  case "$(_runtime_rosetta_conf_state)" in
-    absent)
-      fix="No $conf_path yet — create it:
-
-    mkdir -p $conf_dir
-    printf '[machine]\\nrosetta = true\\n' > $conf_path" ;;
-    no-machine)
-      fix="$conf_path exists but has no [machine] section. Open it and ADD this section
-(do not append a second one elsewhere in the file):
-
-    [machine]
-    rosetta = true" ;;
-    no-key)
-      fix="$conf_path already has a [machine] section. Add this line UNDER that existing
-section — do not add a second [machine] header, TOML rejects a duplicate table and podman
-then refuses to start at all:
-
-    rosetta = true" ;;
-    disabled)
-      fix="$conf_path sets 'rosetta = false' under [machine]. Change that one value to:
-
-    rosetta = true" ;;
-    enabled)
-      fix="$conf_path ALREADY sets 'rosetta = true' — the file is correct and needs no edit.
-The key is read at every machine start, so the machine simply has not been restarted since." ;;
-  esac
-  after="Then restart the machine — it does NOT need to be recreated, and nothing is lost. applehv
-re-reads the rosetta key from containers.conf on every start and syncs it into the machine:
-
-    podman machine stop
-    podman machine start
-    ./run.sh"
-  fi
-
   cat >&2 <<MSG
-The podman machine has no Rosetta, and the studio image is amd64.
+STUDIO_PLATFORM pins the studio image to amd64, and this podman machine has no Rosetta.
 
   host:      arm64 (Apple Silicon)
   platform:  $plat  (STUDIO_PLATFORM)
-  provider:  ${provider:-unknown}$([ -n "$provider" ] && [ "$provider" != applehv ] && printf '%s' "  — no Rosetta support; applehv is the one that has it")
   emulator:  QEMU — no 'rosetta' handler in the machine's binfmt_misc
 
 amd64 binaries will run under QEMU user-mode emulation, which cannot run the studio's .NET runtime:
 it aborts during startup, the container still reports "Up", and the wait for /healthz below would
-spin for about 4.5 minutes before failing with a misleading "Login failed" — so this stops here.
+spin for about 4.5 minutes before timing out, so this stops here.
 
-$fix
+Studio images publish arm64 as well as amd64, so the pin is almost certainly stale. Remove it:
 
-$after
+    remove the STUDIO_PLATFORM line from .env      (unset = resolve natively, which is what you want)
 
-Confirm it took:
-
-    podman machine ssh 'ls /proc/sys/fs/binfmt_misc/'     # want 'rosetta', not 'qemu-x86_64'
-    podman machine inspect --format '{{.Rosetta}}'        # want true
-
-Alternatively, avoid emulation: if your studio tag publishes an arm64 variant, set
-STUDIO_PLATFORM=linux/arm64 in .env. Docker Desktop is another way out — it ships Rosetta itself.
+If this tag really is amd64-only — a private or mirrored registry — then unsetting it will not help
+and you do need Rosetta. Either use Docker Desktop, which ships Rosetta itself, or give the podman
+machine an applehv provider with Rosetta enabled (applehv is the only provider that has it).
 MSG
   return 1
+}
+
+# ── service exit detection (DUPLOAI-6145) ─────────────────────────────────────
+# A studio that crashed on start used to leave run.sh on a 4.5-minute dot loop, then a login failure that
+# blamed the password. These let the wait loop notice the container died and say so, with its exit code
+# and the end of its log.
+
+# runtime_service_state <service> -> "<status> <exit-code> <restart-count>" for the service's container, or
+# nothing when it has none or the runtime cannot say. docker and podman both answer this inspect template.
+#
+# Once restart: unless-stopped has brought a crashed container back, inspect reports the new run's exit code
+# (0), so for a running container with restarts the code comes from the runtime's last die event instead, or
+# "?" when there is none. Verified on docker 29: inspect said "running 0 2" while the die events said 139.
+runtime_service_state() {
+  local id status code restarts last
+  # podman-compose's `ps` takes only -q and --format (see runtime_compose_running_services), so fall back to
+  # the runtime itself and the compose labels both implementations stamp on every container.
+  id="$("$RUNTIME" compose ps -a -q "$1" 2>/dev/null | head -1)" || id=""
+  [ -n "$id" ] || id="$("$RUNTIME" ps -a -q --filter "label=com.docker.compose.project=$(runtime_compose_project)" \
+                          --filter "label=com.docker.compose.service=$1" 2>/dev/null | head -1)" || id=""
+  [ -n "$id" ] || return 0
+  read -r status code restarts < <("$RUNTIME" inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' "$id" 2>/dev/null | head -1)
+  [ -n "$status" ] || return 0
+  if [ "$status" = running ] && [ "${restarts:-0}" != 0 ]; then
+    case "$RUNTIME" in
+      podman) last="$("$RUNTIME" events --filter "container=$id" --filter event=died --since 30m --stream=false \
+                        --format '{{.ContainerExitCode}}' 2>/dev/null | tail -1)" ;;
+      *)      last="$("$RUNTIME" events --filter "container=$id" --filter event=die --since 30m --until "$(date +%s)" \
+                        --format '{{index .Actor.Attributes "exitCode"}}' 2>/dev/null | tail -1)" ;;
+    esac
+    case "$last" in ''|*[!0-9]*) code='?' ;; *) code="$last" ;; esac
+  fi
+  printf '%s %s %s\n' "$status" "$code" "${restarts:-0}"
+}
+
+# runtime_service_died <baseline-restarts> "<state>" -> 0 when the container died, 1 when it did not or the
+# state cannot be read (never a new way to refuse to start). The services run with restart: unless-stopped,
+# so a crash usually shows as a restart, not as "exited". One restart is forgiven, since the policy may heal
+# it (a studio that started before mongo was ready); two or more since the baseline is a crash loop.
+# Restarts are counted from the baseline taken right after `compose up`, because a container kept from an
+# earlier run may already carry some.
+runtime_service_died() {
+  local base="${1:-0}" status code restarts
+  read -r status code restarts <<<"${2-}"
+  case "$status" in
+    exited|dead) return 0 ;;
+    "") return 1 ;;
+  esac
+  case "$restarts" in ''|*[!0-9]*) return 1 ;; esac
+  case "$base" in ''|*[!0-9]*) base=0 ;; esac
+  [ "$restarts" -ge $((base + 2)) ]
+}
+
+# runtime_service_report <service> "<state>" -> what the container did, what its exit code usually means,
+# and the last 30 lines of its log, all on stderr.
+runtime_service_report() {
+  local svc="$1" status code restarts
+  read -r status code restarts <<<"${2-}"
+  {
+    if [ -n "$status" ] && [ "${restarts:-0}" != 0 ]; then
+      echo "    $svc container exited with code ${code:-?} and was restarted ${restarts} time(s), now $status"
+    elif [ -n "$status" ]; then
+      echo "    $svc container: $status, exit code ${code:-?}"
+    else
+      echo "    $svc container: no state from ${RUNTIME:-the runtime} (check \`${RUNTIME:-docker} compose ps -a\`)"
+    fi
+    case "$code" in
+      134|139)
+           echo "    Exit $code is a crash (134 abort, 139 segfault). On Apple Silicon that is usually an amd64 image running"
+           echo "    emulated: remove STUDIO_PLATFORM from .env if it pins amd64, or check this tag publishes arm64"
+           echo "    (\`${RUNTIME:-docker} manifest inspect <image>\`). A tag with no arm64 build needs Rosetta: use Docker"
+           echo "    Desktop, or a podman machine with the applehv provider and Rosetta on. See docs/troubleshooting.md,"
+           echo "    \"./run.sh hangs on Waiting for studio (Apple Silicon)\"." ;;
+      137) echo "    Exit 137 means it was killed, usually out of memory. Give Docker or the podman machine more memory." ;;
+    esac
+    echo "    Last 30 lines of its log:"
+    "$RUNTIME" compose logs --tail 30 "$svc" 2>&1 | sed 's/^/      /' || true
+  } >&2
+  return 0
 }

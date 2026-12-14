@@ -196,12 +196,20 @@ fi
 # deadlock and 'exit status 137'. A no-op on docker and on a machine-less podman.
 runtime_machine_check || exit 1
 
-# Rosetta preflight. Same shape and the same reason as the sized-VM check above: on Apple Silicon a
-# podman machine without Rosetta hands amd64 binaries to QEMU, which cannot run the studio's .NET
+# Stale-amd64-pin preflight. Same shape and the same reason as the sized-VM check above: on Apple Silicon
+# a podman machine without Rosetta hands amd64 binaries to QEMU, which cannot run the studio's .NET
 # runtime — and every layer of that failure lies. The container reports "Up", /healthz simply never
-# answers, and the wait loop further down burns 4.5 minutes before exiting on "Login failed", which
-# points at credentials. Catching it here turns all of that into one accurate message. A no-op on
-# docker, on an amd64 host, and on an arm64 studio image.
+# answers, and the wait loop further down burns 4.5 minutes before timing out. Catching it here turns all
+# of that into one accurate message.
+#
+# Studio images publish arm64 now, so this fires only on an EXPLICIT amd64 STUDIO_PLATFORM — a stale .env
+# the migration just below declined to touch, or a single-arch registry. A no-op on docker, on an amd64
+# host, and whenever the platform is unset or already native.
+#
+# The migration retires the old amd64 pin first, so the users it targets are never stopped by this check.
+# It also has to run before the adoption pass further down, which rewrites .env.defaults and would
+# otherwise destroy the evidence it depends on.
+runtime_migrate_studio_platform "$ENV" .env.defaults
 runtime_rosetta_check || exit 1
 
 # ── .env helpers (line-based; safe for tokens/keys with special chars) ────────
@@ -1274,11 +1282,32 @@ echo "==> Starting…"; "$RUNTIME" compose up -d
 STUDIO_PORT="$(getenv STUDIO_PORT)"; [ -z "$STUDIO_PORT" ] && STUDIO_PORT=60021
 UI_PORT="$(getenv UI_PORT)"; [ -z "$UI_PORT" ] && UI_PORT=4200
 API="http://localhost:$STUDIO_PORT"
+# Watch the container while waiting (DUPLOAI-6145): a studio that crashes on start must be reported with its exit
+# code and log, not left to a dot loop and a login failure that blames the password. The baseline is the restart
+# count now, since restart: unless-stopped turns a crash into a restart and an old container may carry some.
+STUDIO_RESTARTS0="$(runtime_service_state duplo-ai-studio | awk '{print $3}')"
 echo -n "==> Waiting for studio at $API "
+STUDIO_UP=0; STUDIO_WAIT_START=$SECONDS
 for _ in $(seq 1 90); do
-  curl -fsS --max-time 4 "$API/healthz" >/dev/null 2>&1 && { echo " ready."; break; }
+  curl -fsS --max-time 4 "$API/healthz" >/dev/null 2>&1 && { STUDIO_UP=1; echo " ready."; break; }
+  STUDIO_STATE="$(runtime_service_state duplo-ai-studio)"
+  if runtime_service_died "${STUDIO_RESTARTS0:-0}" "$STUDIO_STATE"; then
+    echo " failed."
+    echo "The studio container stopped while starting." >&2
+    runtime_service_report duplo-ai-studio "$STUDIO_STATE"
+    echo "  Fix the cause above, then re-run ./run.sh. This is not a password problem, so don't --reset." >&2
+    exit 1
+  fi
   echo -n "."; sleep 3
 done
+if [ "$STUDIO_UP" != 1 ]; then
+  # A crash can leave the container "Up" (see runtime_rosetta_check), so a timeout gets the same report.
+  echo " timed out."
+  echo "The studio did not answer $API/healthz within $(( SECONDS - STUDIO_WAIT_START )) seconds." >&2
+  runtime_service_report duplo-ai-studio "$(runtime_service_state duplo-ai-studio)"
+  echo "  Fix the cause above, then re-run ./run.sh. This is not a password problem, so don't --reset." >&2
+  exit 1
+fi
 
 # ── permanent admin token (idempotent) ────────────────────────────────────────
 token_ok() { curl -fsS -o /dev/null --max-time 6 "$API/v1/aiservicedesk/admin/extensions" -H "Authorization: Bearer $1" 2>/dev/null; }
