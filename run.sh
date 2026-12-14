@@ -1303,7 +1303,7 @@ done
 if [ "$STUDIO_UP" != 1 ]; then
   # A crash can leave the container "Up" (see runtime_rosetta_check), so a timeout gets the same report.
   echo " timed out."
-  echo "The studio did not answer $API/healthz within $(( (SECONDS - STUDIO_WAIT_START) / 60 )) minutes." >&2
+  echo "The studio did not answer $API/healthz within $(( SECONDS - STUDIO_WAIT_START )) seconds." >&2
   runtime_service_report duplo-ai-studio "$(runtime_service_state duplo-ai-studio)"
   echo "  Fix the cause above, then re-run ./run.sh. This is not a password problem, so don't --reset." >&2
   exit 1

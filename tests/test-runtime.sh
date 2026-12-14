@@ -543,6 +543,26 @@ MT="$(mktemp -d)"; printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\nB=2\n' > "$MT/.env"
 [ "$(cat "$MT/.env")" = "$(printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\nB=2')" ] && ok || bad ".env changed: $(cat "$MT/.env")"
 rm -rf "$MT"
 
+t "the migration restores .env when the copy back fails after the redirect truncated it"
+MT="$(mktemp -d)"; printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\nB=2\n' > "$MT/.env"; printf 'STUDIO_PLATFORM=linux/amd64\n' > "$MT/.env.defaults"
+( . ./scripts/_runtime.sh; N=0
+  cat() { N=$((N+1)); [ "$N" = 1 ] && return 1; command cat "$@"; }   # first cat (the rewrite) fails
+  runtime_migrate_studio_platform "$MT/.env" "$MT/.env.defaults" >/dev/null 2>&1 )
+if [ "$(cat "$MT/.env")" = "$(printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\nB=2')" ]; then ok; else bad ".env lost: '$(cat "$MT/.env")'"; fi
+rm -rf "$MT"
+
+t "the migration leaves no backup behind on success"
+MT="$(mktemp -d)"; printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\n' > "$MT/.env"; printf 'STUDIO_PLATFORM=linux/amd64\n' > "$MT/.env.defaults"
+( . ./scripts/_runtime.sh; runtime_migrate_studio_platform "$MT/.env" "$MT/.env.defaults" >/dev/null 2>&1 )
+[ "$(cat "$MT/.env")" = "A=1" ] && [ ! -e "$MT/.env.studio-platform.bak" ] && ok || bad "got '$(cat "$MT/.env")', bak: $(ls "$MT")"
+rm -rf "$MT"
+
+t "runtime_compose_project reads COMPOSE_PROJECT_NAME from .env like compose does"
+MT="$(mktemp -d)"; printf 'COMPOSE_PROJECT_NAME=myproj\n' > "$MT/.env"
+GOT="$( unset COMPOSE_PROJECT_NAME; DUPLO_ENV_FILE="$MT/.env"; export DUPLO_ENV_FILE; . ./scripts/_runtime.sh; runtime_compose_project )"
+[ "$GOT" = myproj ] && ok || bad "got '$GOT'"
+rm -rf "$MT"
+
 t "run.sh takes a studio restart baseline after compose up and checks it in the wait loop"
 UPL="$(grep -n '"\$RUNTIME" compose up -d$' run.sh | head -1 | cut -d: -f1)"
 BASEL="$(grep -n 'runtime_service_state duplo-ai-studio' run.sh | head -1 | cut -d: -f1)"

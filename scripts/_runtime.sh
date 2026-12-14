@@ -253,6 +253,9 @@ runtime_builder_ids() {
 # dropped. COMPOSE_PROJECT_NAME overrides it, for both implementations.
 runtime_compose_project() {
   if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then printf '%s' "$COMPOSE_PROJECT_NAME"; return; fi
+  # compose reads it from .env too, so a value set only there must still name the project.
+  local fromenv; fromenv="$(_runtime_clean "$(_runtime_envv COMPOSE_PROJECT_NAME)")"
+  if [ -n "$fromenv" ]; then printf '%s' "$fromenv"; return; fi
   basename "$PWD" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g'
 }
 
@@ -474,8 +477,16 @@ runtime_migrate_studio_platform() { # <env-file> <lock-file>
   local rc=0
   grep -v '^STUDIO_PLATFORM=' "$envf" > "$tmp" 2>/dev/null || rc=$?
   if [ "$rc" -gt 1 ]; then rm -f "$tmp"; return 0; fi
-  cat "$tmp" > "$envf" || { rm -f "$tmp"; return 0; }   # rewrite in place: keeps the file's mode and any symlink
-  rm -f "$tmp"
+  # Rewrite in place (keeps the file's mode and any symlink). The redirect truncates .env before cat runs, so a
+  # failed copy is undone from a backup taken first.
+  cp -p "$envf" "$envf.studio-platform.bak" 2>/dev/null || { rm -f "$tmp"; return 0; }
+  if ! cat "$tmp" > "$envf"; then
+    cat "$envf.studio-platform.bak" > "$envf" 2>/dev/null
+    rm -f "$tmp"
+    echo "==> Could not remove the stale STUDIO_PLATFORM pin from .env (write failed); .env restored unchanged." >&2
+    return 0
+  fi
+  rm -f "$tmp" "$envf.studio-platform.bak"
 
   echo "==> Removed the STUDIO_PLATFORM=linux/amd64 pin from .env: studio images now publish arm64 too,"
   echo "    so the platform resolves natively. Set it again only to force a specific arch."
