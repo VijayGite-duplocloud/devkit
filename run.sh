@@ -199,12 +199,17 @@ runtime_machine_check || exit 1
 # Stale-amd64-pin preflight. Same shape and the same reason as the sized-VM check above: on Apple Silicon
 # a podman machine without Rosetta hands amd64 binaries to QEMU, which cannot run the studio's .NET
 # runtime — and every layer of that failure lies. The container reports "Up", /healthz simply never
-# answers, and the wait loop further down burns 4.5 minutes before exiting on "Login failed", which
-# points at credentials. Catching it here turns all of that into one accurate message.
+# answers, and the wait loop further down burns 4.5 minutes before timing out. Catching it here turns all
+# of that into one accurate message.
 #
 # Studio images publish arm64 now, so this fires only on an EXPLICIT amd64 STUDIO_PLATFORM — a stale .env
-# the migration above declined to touch, or a single-arch registry. A no-op on docker, on an amd64 host,
-# and whenever the platform is unset or already native.
+# the migration just below declined to touch, or a single-arch registry. A no-op on docker, on an amd64
+# host, and whenever the platform is unset or already native.
+#
+# The migration retires the old amd64 pin first, so the users it targets are never stopped by this check.
+# It also has to run before the adoption pass further down, which rewrites .env.defaults and would
+# otherwise destroy the evidence it depends on.
+runtime_migrate_studio_platform "$ENV" .env.defaults
 runtime_rosetta_check || exit 1
 
 # ── .env helpers (line-based; safe for tokens/keys with special chars) ────────
@@ -713,10 +718,6 @@ if [ "$RESET_LICENSE" = 1 ] && [ -z "$F_LICENSE" ]; then
     exit 1
   fi
 fi
-
-# Retire the old amd64 studio pin before the adoption pass below, which rewrites .env.defaults and would
-# otherwise destroy the evidence this migration depends on.
-runtime_migrate_studio_platform "$ENV" .env.defaults
 
 # ── adopt changed framework defaults from .env.example (survives dev-kit upgrades) ──
 # Framework-shipped defaults (image tags, platform) live in .env.example and change on `upgrade_dev_kit.sh`,
@@ -1286,7 +1287,7 @@ API="http://localhost:$STUDIO_PORT"
 # count now, since restart: unless-stopped turns a crash into a restart and an old container may carry some.
 STUDIO_RESTARTS0="$(runtime_service_state duplo-ai-studio | awk '{print $3}')"
 echo -n "==> Waiting for studio at $API "
-STUDIO_UP=0
+STUDIO_UP=0; STUDIO_WAIT_START=$SECONDS
 for _ in $(seq 1 90); do
   curl -fsS --max-time 4 "$API/healthz" >/dev/null 2>&1 && { STUDIO_UP=1; echo " ready."; break; }
   STUDIO_STATE="$(runtime_service_state duplo-ai-studio)"
@@ -1302,7 +1303,7 @@ done
 if [ "$STUDIO_UP" != 1 ]; then
   # A crash can leave the container "Up" (see runtime_rosetta_check), so a timeout gets the same report.
   echo " timed out."
-  echo "The studio did not answer $API/healthz within 4.5 minutes." >&2
+  echo "The studio did not answer $API/healthz within $(( (SECONDS - STUDIO_WAIT_START) / 60 )) minutes." >&2
   runtime_service_report duplo-ai-studio "$(runtime_service_state duplo-ai-studio)"
   echo "  Fix the cause above, then re-run ./run.sh. This is not a password problem, so don't --reset." >&2
   exit 1

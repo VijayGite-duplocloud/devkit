@@ -353,8 +353,8 @@ services:
     image: ${BUILDER_IMAGE:-quay.io/duplocloud/duplo-extension-builder@sha256:b38ad019ca9dfdbd314afbd296f48d8ea00f4c6a606aaa2da824a7ddd7f5a74e}
     # Unset by default, so the build runs on the host's native architecture. Set BUILDER_PLATFORM only
     # to force one (e.g. linux/amd64 if a publish ever ends up amd64-only) — an unset value is dropped
-    # by compose, whereas copying duplo-ai-studio's linux/amd64 default would silently emulate a .NET
-    # build on Apple Silicon.
+    # by compose, the same as duplo-ai-studio, where an amd64 default would silently emulate .NET on
+    # Apple Silicon.
     platform: ${BUILDER_PLATFORM:-}
     # The ids that make dist/ come out owned by the invoking user, exported by scripts/_builder.sh.
     # NOT always `id -u`: under rootless podman the caller is already mapped to uid 0 inside the user

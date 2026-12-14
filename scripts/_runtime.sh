@@ -469,8 +469,12 @@ runtime_migrate_studio_platform() { # <env-file> <lock-file>
   [ "$base" = linux/amd64 ] || return 0
 
   tmp="$(mktemp)" || return 0
-  grep -v '^STUDIO_PLATFORM=' "$envf" > "$tmp" 2>/dev/null || true
-  cat "$tmp" > "$envf"                       # rewrite in place: keeps the file's mode and any symlink
+  # grep exits 1 when it selects no lines, which is fine. Anything above that (a read error, a full disk) must
+  # leave .env alone: it holds the master key, the mongo password and a license that is not re-issued.
+  local rc=0
+  grep -v '^STUDIO_PLATFORM=' "$envf" > "$tmp" 2>/dev/null || rc=$?
+  if [ "$rc" -gt 1 ]; then rm -f "$tmp"; return 0; fi
+  cat "$tmp" > "$envf" || { rm -f "$tmp"; return 0; }   # rewrite in place: keeps the file's mode and any symlink
   rm -f "$tmp"
 
   echo "==> Removed the STUDIO_PLATFORM=linux/amd64 pin from .env: studio images now publish arm64 too,"
@@ -483,7 +487,7 @@ runtime_migrate_studio_platform() { # <env-file> <lock-file>
 # Why this is a hard failure and not a note: QEMU user-mode cannot run the studio's .NET runtime. It
 # aborts inside MapControllers() with SIGABRT, the container stays "Up" because the crash does not take
 # PID 1 down promptly, /healthz never answers, and run.sh then spends 4.5 minutes on a dot loop before
-# failing with "Login failed" — a message about credentials, for a problem that has nothing to do with
+# timing out, where older kits went on to "Login failed" — a message about credentials, for a problem that has nothing to do with
 # them. Every layer of that is silent or misleading, so it is caught here instead.
 #
 # Studio images now publish arm64 alongside amd64, so this is no longer a Rosetta configuration problem
@@ -526,7 +530,7 @@ STUDIO_PLATFORM pins the studio image to amd64, and this podman machine has no R
 
 amd64 binaries will run under QEMU user-mode emulation, which cannot run the studio's .NET runtime:
 it aborts during startup, the container still reports "Up", and the wait for /healthz below would
-spin for about 4.5 minutes before failing with a misleading "Login failed" — so this stops here.
+spin for about 4.5 minutes before timing out, so this stops here.
 
 Studio images publish arm64 as well as amd64, so the pin is almost certainly stale. Remove it:
 
@@ -552,7 +556,11 @@ MSG
 # "?" when there is none. Verified on docker 29: inspect said "running 0 2" while the die events said 139.
 runtime_service_state() {
   local id status code restarts last
-  id="$("$RUNTIME" compose ps -a -q "$1" 2>/dev/null | head -1)" || return 0
+  # podman-compose's `ps` takes only -q and --format (see runtime_compose_running_services), so fall back to
+  # the runtime itself and the compose labels both implementations stamp on every container.
+  id="$("$RUNTIME" compose ps -a -q "$1" 2>/dev/null | head -1)" || id=""
+  [ -n "$id" ] || id="$("$RUNTIME" ps -a -q --filter "label=com.docker.compose.project=$(runtime_compose_project)" \
+                          --filter "label=com.docker.compose.service=$1" 2>/dev/null | head -1)" || id=""
   [ -n "$id" ] || return 0
   read -r status code restarts < <("$RUNTIME" inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' "$id" 2>/dev/null | head -1)
   [ -n "$status" ] || return 0
@@ -570,18 +578,20 @@ runtime_service_state() {
 
 # runtime_service_died <baseline-restarts> "<state>" -> 0 when the container died, 1 when it did not or the
 # state cannot be read (never a new way to refuse to start). The services run with restart: unless-stopped,
-# so a crash usually shows as a restart, not as "exited". Restarts are counted from the baseline taken right
-# after `compose up`, because a container kept from an earlier run may already carry some.
+# so a crash usually shows as a restart, not as "exited". One restart is forgiven, since the policy may heal
+# it (a studio that started before mongo was ready); two or more since the baseline is a crash loop.
+# Restarts are counted from the baseline taken right after `compose up`, because a container kept from an
+# earlier run may already carry some.
 runtime_service_died() {
   local base="${1:-0}" status code restarts
   read -r status code restarts <<<"${2-}"
   case "$status" in
-    exited|dead|restarting) return 0 ;;
+    exited|dead) return 0 ;;
     "") return 1 ;;
   esac
   case "$restarts" in ''|*[!0-9]*) return 1 ;; esac
   case "$base" in ''|*[!0-9]*) base=0 ;; esac
-  [ "$restarts" -gt "$base" ]
+  [ "$restarts" -ge $((base + 2)) ]
 }
 
 # runtime_service_report <service> "<state>" -> what the container did, what its exit code usually means,
@@ -598,8 +608,10 @@ runtime_service_report() {
       echo "    $svc container: no state from ${RUNTIME:-the runtime} (check \`${RUNTIME:-docker} compose ps -a\`)"
     fi
     case "$code" in
-      139) echo "    Exit 139 is a segfault. On Apple Silicon that is usually an amd64 image running emulated:"
-           echo "    remove STUDIO_PLATFORM from .env so the native arm64 image is used." ;;
+      134|139)
+           echo "    Exit $code is a crash (134 abort, 139 segfault). On Apple Silicon that is usually an amd64 image running"
+           echo "    emulated: remove STUDIO_PLATFORM from .env if it pins amd64, or check this tag publishes arm64"
+           echo "    (\`${RUNTIME:-docker} manifest inspect <image>\`)." ;;
       137) echo "    Exit 137 means it was killed, usually out of memory. Give Docker or the podman machine more memory." ;;
     esac
     echo "    Last 30 lines of its log:"

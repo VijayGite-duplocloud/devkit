@@ -472,9 +472,11 @@ died() { # died <baseline> <state> <want 0|1> <label>
 }
 died 0 "exited 139 0"     0 "exited reads as died"
 died 0 "dead 1 0"         0 "dead reads as died"
-died 0 "restarting 139 2" 0 "restarting (crash loop) reads as died"
-died 0 "running 0 1"      0 "a restart since the baseline reads as died"
-died 3 "running 0 3"      1 "restarts carried from an earlier run do not"
+died 0 "restarting 139 2" 0 "a crash loop (two restarts since the baseline) reads as died"
+died 0 "running 0 2"      0 "two restarts since the baseline read as died"
+died 0 "running 0 1"      1 "one restart is forgiven: restart: unless-stopped may heal it"
+died 0 "restarting 1 1"   1 "restarting after a single crash is forgiven too"
+died 3 "running 0 4"      1 "restarts carried from an earlier run do not count"
 died 0 "running 0 0"      1 "running with no restarts is alive"
 died 0 "created 0 0"      1 "created (still starting) is alive"
 died 0 ""                 1 "an unreadable state never reads as died"
@@ -488,8 +490,10 @@ report() { # report <exit> -> the report's output
 t "the report names the exit code and includes the log tail"
 OUT="$(report 1)"
 case "$OUT" in *"exit code 1"*"log line one"*"log line two"*) ok ;; *) bad "got: $OUT" ;; esac
-t "exit 139 (segfault) points at STUDIO_PLATFORM"
-case "$(report 139)" in *STUDIO_PLATFORM*) ok ;; *) bad "no STUDIO_PLATFORM hint" ;; esac
+t "exit 139 (segfault) points at STUDIO_PLATFORM and the tag's arches"
+case "$(report 139)" in *STUDIO_PLATFORM*"manifest inspect"*) ok ;; *) bad "no emulation hint" ;; esac
+t "exit 134 (abort, the documented QEMU failure) gets the same hint"
+case "$(report 134)" in *STUDIO_PLATFORM*) ok ;; *) bad "no emulation hint for 134" ;; esac
 t "exit 137 says out of memory"
 case "$(report 137)" in *"out of memory"*) ok ;; *) bad "no OOM hint" ;; esac
 
@@ -515,6 +519,29 @@ t "no events leaves the exit code as '?', not a misleading 0"
 [ "$(state docker 'running 0 1' '')" = "running ? 1" ] && ok || bad "got '$(state docker 'running 0 1' '')'"
 t "a container that never restarted keeps inspect's state untouched"
 [ "$(state docker 'exited 139 0' '1')" = "exited 139 0" ] && ok || bad "got '$(state docker 'exited 139 0' '1')'"
+
+t "podman-compose fallback: the container is found through the runtime's compose labels"
+GOT="$( . ./scripts/_runtime.sh
+  stubrt() { case "$1 $2" in
+      "compose ps") return 2 ;;                       # podman-compose: no -a, usage dump, exit 2
+      "ps -a") case "$*" in *com.docker.compose.service=duplo-ai-studio*) echo cid9 ;; esac ;;
+      "inspect -f") [ "${4-}" = cid9 ] && echo "exited 139 0" ;;
+    esac; return 0; }
+  podman() { stubrt "$@"; }
+  RUNTIME=podman runtime_service_state duplo-ai-studio )"
+[ "$GOT" = "exited 139 0" ] && ok || bad "got '$GOT'"
+
+t "run.sh runs the studio-platform migration before the Rosetta preflight that would stop on the old pin"
+MIGL="$(grep -n '^runtime_migrate_studio_platform' run.sh | head -1 | cut -d: -f1)"
+ROSL="$(grep -n '^runtime_rosetta_check' run.sh | head -1 | cut -d: -f1)"
+if [ -n "$MIGL" ] && [ -n "$ROSL" ] && [ "$MIGL" -lt "$ROSL" ]; then ok; else bad "migration at ${MIGL:-?}, preflight at ${ROSL:-?}"; fi
+
+t "the migration leaves .env untouched when the filter step fails"
+MT="$(mktemp -d)"; printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\nB=2\n' > "$MT/.env"; printf 'STUDIO_PLATFORM=linux/amd64\n' > "$MT/.env.defaults"
+( . ./scripts/_runtime.sh; grep() { [ "${1-}" = -v ] && return 2; command grep "$@"; }
+  runtime_migrate_studio_platform "$MT/.env" "$MT/.env.defaults" >/dev/null 2>&1 )
+[ "$(cat "$MT/.env")" = "$(printf 'A=1\nSTUDIO_PLATFORM=linux/amd64\nB=2')" ] && ok || bad ".env changed: $(cat "$MT/.env")"
+rm -rf "$MT"
 
 t "run.sh takes a studio restart baseline after compose up and checks it in the wait loop"
 UPL="$(grep -n '"\$RUNTIME" compose up -d$' run.sh | head -1 | cut -d: -f1)"

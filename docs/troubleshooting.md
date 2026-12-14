@@ -117,8 +117,8 @@ The studio did not answer http://localhost:60031/healthz within 4.5 minutes.
       ...
 ```
 
-If the container dies outright (or crashes and is restarted), `run.sh` stops as soon as it sees that,
-with the exit code. Exit 139 is a segfault, usually the amd64 image running emulated on Apple Silicon.
+If the container dies outright (or keeps crashing and being restarted), `run.sh` stops as soon as it sees
+that, with the exit code. Exit 134 or 139 is usually an amd64 image running emulated on Apple Silicon.
 Older kits instead went on to a `Login failed` message that blamed the password.
 
 The studio container looks healthy — `podman ps` reports `Up`. Its log does not:
@@ -132,7 +132,7 @@ qemu: uncaught target signal 6 (Aborted) - core dumped
 user-mode emulation, which cannot run .NET's JIT/reflection. The process takes `SIGABRT` while
 `MapControllers()` walks controller attributes at startup. The crash does not take PID 1 down promptly,
 so the container stays `Up`, `/healthz` never answers, and the wait loop burns ~4.5 minutes before
-failing on the login step — which has nothing to do with it.
+timing out with the container's state and log tail.
 
 **Fix — remove the pin.** Studio releases publish arm64 alongside amd64, so an unset `STUDIO_PLATFORM`
 pulls the native image and there is nothing to emulate:

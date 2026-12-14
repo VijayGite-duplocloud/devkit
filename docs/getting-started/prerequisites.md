@@ -65,10 +65,10 @@ What matters is that the runtime is reachable and that its `compose` subcommand 
 > podman machine list                                 # want MEMORY >= 6144 MiB
 > ```
 >
-> Rosetta is **not** required. Studio images publish arm64 alongside amd64, so the native image is pulled
-> and nothing is emulated. You only need Rosetta if you pin `STUDIO_PLATFORM` to amd64 against a registry
-> that carries no arm64 build — see
-> [troubleshooting](../troubleshooting.md#runsh-hangs-on-waiting-for-studio-apple-silicon).
+> Rosetta is **not** required. The studio tags the kit pins publish arm64 alongside amd64, so the native
+> image is pulled and nothing is emulated. You only need Rosetta if you pin `STUDIO_PLATFORM` to amd64
+> against a registry that carries no arm64 build, or pass `--studio-tag` a feature-branch tag that was
+> built for amd64 only.
 >
 > If the studio hangs on startup anyway, see
 > [troubleshooting](../troubleshooting.md#runsh-hangs-on-waiting-for-studio-apple-silicon).
