@@ -63,22 +63,49 @@ if [ "$got" = "example.com/mine:1" ]; then ok; else bad "$got"; fi
 echo
 echo "dispatch with a RUNTIME that this environment lacks (.env is bind-mounted into the builder):"
 
-# Stub toolchain, deliberately no docker/podman on PATH. builder_dispatch is run in a subshell because its
-# error paths `exit`; the container marker is faked, as there is no real container to be in.
-mkdir -p "$TMP/tc"; for x in jq dotnet npm zip curl unzip; do printf '#!/bin/sh\nexit 0\n' > "$TMP/tc/$x"; chmod +x "$TMP/tc/$x"; done
-dispatch() { ( PATH="$TMP/tc:/usr/bin:/bin"; unset RUNTIME DUPLO_BUILD_NATIVE; eval "$1"
+# builder_dispatch is run in a subshell because its error paths `exit`. Everything it consults is pinned:
+#   - PATH is a stub toolchain plus a copy of /usr/bin and /bin with every supported runtime CLI left out.
+#     Those dirs are where docker and podman normally live on Linux, so PATH="…:/usr/bin:/bin" alone
+#     would let a real one through and make "named but missing" depend on the machine.
+#   - _RUNTIME_ENV_FILE is the temp .env. runtime_requested / runtime_resolve read that, not _envv, and
+#     _runtime.sh set it from the repo's real .env when it was sourced above.
+#   - runtime_detect and builder_probe_runtime are stubbed to "nothing", so no daemon is ever contacted
+#     and the container path (which would resolve and pull the builder image) is unreachable.
+#   - builder_probe_in_container is faked, as there is no real container to be in.
+#   - ArmDot / DUPLO_BASE from the caller's shell are cleared: with a license set, dispatch exits on the
+#     ArmDot checks before it reaches the code under test.
+mkdir -p "$TMP/tc" "$TMP/sys"
+for x in "${_BUILDER_TOOLS[@]}"; do printf '#!/bin/sh\nexit 0\n' > "$TMP/tc/$x"; chmod +x "$TMP/tc/$x"; done
+for d in /bin /usr/bin; do
+  for f in "$d"/*; do
+    b="${f##*/}"; skip=0
+    for r in "${_RUNTIME_SUPPORTED[@]}"; do [ "$b" = "$r" ] && skip=1; done
+    [ "$skip" = 1 ] || [ -e "$TMP/sys/$b" ] || ln -s "$f" "$TMP/sys/$b"
+  done
+done
+dispatch() { ( PATH="$TMP/tc:$TMP/sys"; _RUNTIME_ENV_FILE="$ENV"
+               unset RUNTIME _RUNTIME_RESOLVED DUPLO_BUILD_NATIVE ARMDOT_LICENSE_FILE_PATH DUPLO_ARMDOT_DIR DUPLO_BASE
+               eval "$1"
+               runtime_detect()             { printf ''; }
+               builder_probe_runtime()      { echo 0; }
                builder_probe_in_container() { echo "$INCONT"; }
-               ( builder_dispatch scripts/build-extension.sh x >/dev/null 2>&1 ); echo $? ); }
+               out="$( ( builder_dispatch scripts/build-extension.sh x ) 2>&1 >/dev/null )"; rc=$?
+               printf '%s|%s' "$rc" "$out" ); }
 printf 'RUNTIME=podman\n' > "$ENV"
 
+t "the dispatch sandbox really has no container runtime on PATH"
+got="$( ( PATH="$TMP/tc:$TMP/sys"; for r in "${_RUNTIME_SUPPORTED[@]}"; do command -v "$r"; done ) )"
+if [ -z "$got" ]; then ok; else bad "found $got"; fi
+
 t "inside a container, RUNTIME=podman from .env does not abort the build"
-got="$(INCONT=1 dispatch :)"; if [ "$got" = 0 ]; then ok; else bad "exit $got"; fi
+got="$(INCONT=1 dispatch :)"; if [ "${got%%|*}" = 0 ]; then ok; else bad "exit $got"; fi
 
 t "DUPLO_BUILD_NATIVE=1 outranks a missing RUNTIME"
-got="$(INCONT=0 dispatch 'export DUPLO_BUILD_NATIVE=1')"; if [ "$got" = 0 ]; then ok; else bad "exit $got"; fi
+got="$(INCONT=0 dispatch 'export DUPLO_BUILD_NATIVE=1')"; if [ "${got%%|*}" = 0 ]; then ok; else bad "exit $got"; fi
 
-t "on a host, a named-but-missing RUNTIME is still fatal"
-got="$(INCONT=0 dispatch :)"; if [ "$got" = 1 ]; then ok; else bad "exit $got"; fi
+t "on a host, a named-but-missing RUNTIME is still fatal, and says why"
+got="$(INCONT=0 dispatch :)"
+if [ "${got%%|*}" = 1 ] && [[ "$got" == *"RUNTIME='podman' was requested but 'podman' is not on PATH"* ]]; then ok; else bad "$got"; fi
 : > "$ENV"
 
 echo
