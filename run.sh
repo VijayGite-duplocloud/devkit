@@ -1281,11 +1281,32 @@ echo "==> Starting…"; "$RUNTIME" compose up -d
 STUDIO_PORT="$(getenv STUDIO_PORT)"; [ -z "$STUDIO_PORT" ] && STUDIO_PORT=60021
 UI_PORT="$(getenv UI_PORT)"; [ -z "$UI_PORT" ] && UI_PORT=4200
 API="http://localhost:$STUDIO_PORT"
+# Watch the container while waiting (DUPLOAI-6145): a studio that crashes on start must be reported with its exit
+# code and log, not left to a dot loop and a login failure that blames the password. The baseline is the restart
+# count now, since restart: unless-stopped turns a crash into a restart and an old container may carry some.
+STUDIO_RESTARTS0="$(runtime_service_state duplo-ai-studio | awk '{print $3}')"
 echo -n "==> Waiting for studio at $API "
+STUDIO_UP=0
 for _ in $(seq 1 90); do
-  curl -fsS --max-time 4 "$API/healthz" >/dev/null 2>&1 && { echo " ready."; break; }
+  curl -fsS --max-time 4 "$API/healthz" >/dev/null 2>&1 && { STUDIO_UP=1; echo " ready."; break; }
+  STUDIO_STATE="$(runtime_service_state duplo-ai-studio)"
+  if runtime_service_died "${STUDIO_RESTARTS0:-0}" "$STUDIO_STATE"; then
+    echo " failed."
+    echo "The studio container stopped while starting." >&2
+    runtime_service_report duplo-ai-studio "$STUDIO_STATE"
+    echo "  Fix the cause above, then re-run ./run.sh. This is not a password problem, so don't --reset." >&2
+    exit 1
+  fi
   echo -n "."; sleep 3
 done
+if [ "$STUDIO_UP" != 1 ]; then
+  # A crash can leave the container "Up" (see runtime_rosetta_check), so a timeout gets the same report.
+  echo " timed out."
+  echo "The studio did not answer $API/healthz within 4.5 minutes." >&2
+  runtime_service_report duplo-ai-studio "$(runtime_service_state duplo-ai-studio)"
+  echo "  Fix the cause above, then re-run ./run.sh. This is not a password problem, so don't --reset." >&2
+  exit 1
+fi
 
 # ── permanent admin token (idempotent) ────────────────────────────────────────
 token_ok() { curl -fsS -o /dev/null --max-time 6 "$API/v1/aiservicedesk/admin/extensions" -H "Authorization: Bearer $1" 2>/dev/null; }

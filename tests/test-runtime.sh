@@ -461,6 +461,72 @@ t "runtime install guidance names brew only, not apt or dnf"
 HITS="$(grep -n 'podman-compose' run.sh docs/getting-started/prerequisites.md 2>/dev/null | grep -E 'apt|dnf')"
 if [ -z "$HITS" ]; then ok; else bad "non-brew install guidance: $HITS"; fi
 
+echo "studio exit detection (DUPLOAI-6145):"
+# runtime_service_died <baseline-restarts> "<status> <exit> <restarts>" -> 0 died, 1 not. The studio has
+# restart: unless-stopped, so a crash usually shows as a restart, not as "exited". The baseline is the
+# restart count right after `compose up`: a container kept from an earlier run may already carry some.
+died() { # died <baseline> <state> <want 0|1> <label>
+  t "$4"
+  local rc; ( . ./scripts/_runtime.sh; runtime_service_died "$1" "$2" ); rc=$?
+  [ "$rc" = "$3" ] && ok || bad "runtime_service_died $1 '$2' -> $rc (expected $3)"
+}
+died 0 "exited 139 0"     0 "exited reads as died"
+died 0 "dead 1 0"         0 "dead reads as died"
+died 0 "restarting 139 2" 0 "restarting (crash loop) reads as died"
+died 0 "running 0 1"      0 "a restart since the baseline reads as died"
+died 3 "running 0 3"      1 "restarts carried from an earlier run do not"
+died 0 "running 0 0"      1 "running with no restarts is alive"
+died 0 "created 0 0"      1 "created (still starting) is alive"
+died 0 ""                 1 "an unreadable state never reads as died"
+
+# runtime_service_report against a stub runtime: no real container needed.
+report() { # report <exit> -> the report's output
+  ( . ./scripts/_runtime.sh
+    stubrt() { [ "$1 $2" = "compose logs" ] && printf 'log line one\nlog line two\n'; return 0; }
+    RUNTIME=stubrt runtime_service_report duplo-ai-studio "exited $1 0" 2>&1 )
+}
+t "the report names the exit code and includes the log tail"
+OUT="$(report 1)"
+case "$OUT" in *"exit code 1"*"log line one"*"log line two"*) ok ;; *) bad "got: $OUT" ;; esac
+t "exit 139 (segfault) points at STUDIO_PLATFORM"
+case "$(report 139)" in *STUDIO_PLATFORM*) ok ;; *) bad "no STUDIO_PLATFORM hint" ;; esac
+t "exit 137 says out of memory"
+case "$(report 137)" in *"out of memory"*) ok ;; *) bad "no OOM hint" ;; esac
+
+# Once restart: unless-stopped brings a crashed container back, inspect reports the NEW run's exit code (0),
+# so the crash's code has to come from the runtime's die events. Verified against docker 29: inspect said
+# "running 0 2" while the die events said 139.
+state() { # state <runtime-name> <inspect-output> <events-output>
+  ( . ./scripts/_runtime.sh
+    INSPECT="$2" EVENTS="$3"
+    stubrt() { case "$1 $2" in
+        "compose ps") echo cid123 ;;
+        "inspect -f") echo "$INSPECT" ;;
+        events\ *) printf '%s\n' "$EVENTS" ;;
+      esac; return 0; }
+    docker() { stubrt "$@"; }; podman() { stubrt "$@"; }
+    RUNTIME="$1" runtime_service_state duplo-ai-studio )
+}
+t "a restarted container reports the crash's exit code from the die events (docker)"
+[ "$(state docker 'running 0 2' $'139\n139')" = "running 139 2" ] && ok || bad "got '$(state docker 'running 0 2' $'139\n139')'"
+t "a restarted container reports the crash's exit code from the died events (podman)"
+[ "$(state podman 'running 0 1' '134')" = "running 134 1" ] && ok || bad "got '$(state podman 'running 0 1' '134')'"
+t "no events leaves the exit code as '?', not a misleading 0"
+[ "$(state docker 'running 0 1' '')" = "running ? 1" ] && ok || bad "got '$(state docker 'running 0 1' '')'"
+t "a container that never restarted keeps inspect's state untouched"
+[ "$(state docker 'exited 139 0' '1')" = "exited 139 0" ] && ok || bad "got '$(state docker 'exited 139 0' '1')'"
+
+t "run.sh takes a studio restart baseline after compose up and checks it in the wait loop"
+UPL="$(grep -n '"\$RUNTIME" compose up -d$' run.sh | head -1 | cut -d: -f1)"
+BASEL="$(grep -n 'runtime_service_state duplo-ai-studio' run.sh | head -1 | cut -d: -f1)"
+if [ -n "$UPL" ] && [ -n "$BASEL" ] && [ "$BASEL" -gt "$UPL" ] && grep -q 'runtime_service_died ' run.sh; then ok
+else bad "compose up at ${UPL:-?}, baseline at ${BASEL:-?}"; fi
+
+t "run.sh reports and exits when the studio wait times out, instead of falling through to login"
+WAIT="$(awk '/Waiting for studio at/,/Minting permanent admin API token/' run.sh)"
+if printf '%s' "$WAIT" | grep -q 'timed out' && printf '%s' "$WAIT" | grep -q 'runtime_service_report' \
+   && printf '%s' "$WAIT" | grep -q 'exit 1'; then ok; else bad "no timeout report + exit in the studio wait"; fi
+
 t "bash -n on every shell script in the kit"
 BADF=""
 for f in run.sh stop.sh logs.sh scripts/*.sh tests/*.sh; do bash -n "$f" 2>/dev/null || BADF="$BADF $f"; done

@@ -538,3 +538,72 @@ machine an applehv provider with Rosetta enabled (applehv is the only provider t
 MSG
   return 1
 }
+
+# ── service exit detection (DUPLOAI-6145) ─────────────────────────────────────
+# A studio that crashed on start used to leave run.sh on a 4.5-minute dot loop, then a login failure that
+# blamed the password. These let the wait loop notice the container died and say so, with its exit code
+# and the end of its log.
+
+# runtime_service_state <service> -> "<status> <exit-code> <restart-count>" for the service's container, or
+# nothing when it has none or the runtime cannot say. docker and podman both answer this inspect template.
+#
+# Once restart: unless-stopped has brought a crashed container back, inspect reports the new run's exit code
+# (0), so for a running container with restarts the code comes from the runtime's last die event instead, or
+# "?" when there is none. Verified on docker 29: inspect said "running 0 2" while the die events said 139.
+runtime_service_state() {
+  local id status code restarts last
+  id="$("$RUNTIME" compose ps -a -q "$1" 2>/dev/null | head -1)" || return 0
+  [ -n "$id" ] || return 0
+  read -r status code restarts < <("$RUNTIME" inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' "$id" 2>/dev/null | head -1)
+  [ -n "$status" ] || return 0
+  if [ "$status" = running ] && [ "${restarts:-0}" != 0 ]; then
+    case "$RUNTIME" in
+      podman) last="$("$RUNTIME" events --filter "container=$id" --filter event=died --since 30m --stream=false \
+                        --format '{{.ContainerExitCode}}' 2>/dev/null | tail -1)" ;;
+      *)      last="$("$RUNTIME" events --filter "container=$id" --filter event=die --since 30m --until "$(date +%s)" \
+                        --format '{{index .Actor.Attributes "exitCode"}}' 2>/dev/null | tail -1)" ;;
+    esac
+    case "$last" in ''|*[!0-9]*) code='?' ;; *) code="$last" ;; esac
+  fi
+  printf '%s %s %s\n' "$status" "$code" "${restarts:-0}"
+}
+
+# runtime_service_died <baseline-restarts> "<state>" -> 0 when the container died, 1 when it did not or the
+# state cannot be read (never a new way to refuse to start). The services run with restart: unless-stopped,
+# so a crash usually shows as a restart, not as "exited". Restarts are counted from the baseline taken right
+# after `compose up`, because a container kept from an earlier run may already carry some.
+runtime_service_died() {
+  local base="${1:-0}" status code restarts
+  read -r status code restarts <<<"${2-}"
+  case "$status" in
+    exited|dead|restarting) return 0 ;;
+    "") return 1 ;;
+  esac
+  case "$restarts" in ''|*[!0-9]*) return 1 ;; esac
+  case "$base" in ''|*[!0-9]*) base=0 ;; esac
+  [ "$restarts" -gt "$base" ]
+}
+
+# runtime_service_report <service> "<state>" -> what the container did, what its exit code usually means,
+# and the last 30 lines of its log, all on stderr.
+runtime_service_report() {
+  local svc="$1" status code restarts
+  read -r status code restarts <<<"${2-}"
+  {
+    if [ -n "$status" ] && [ "${restarts:-0}" != 0 ]; then
+      echo "    $svc container exited with code ${code:-?} and was restarted ${restarts} time(s), now $status"
+    elif [ -n "$status" ]; then
+      echo "    $svc container: $status, exit code ${code:-?}"
+    else
+      echo "    $svc container: no state from ${RUNTIME:-the runtime} (check \`${RUNTIME:-docker} compose ps -a\`)"
+    fi
+    case "$code" in
+      139) echo "    Exit 139 is a segfault. On Apple Silicon that is usually an amd64 image running emulated:"
+           echo "    remove STUDIO_PLATFORM from .env so the native arm64 image is used." ;;
+      137) echo "    Exit 137 means it was killed, usually out of memory. Give Docker or the podman machine more memory." ;;
+    esac
+    echo "    Last 30 lines of its log:"
+    "$RUNTIME" compose logs --tail 30 "$svc" 2>&1 | sed 's/^/      /' || true
+  } >&2
+  return 0
+}

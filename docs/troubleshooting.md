@@ -106,13 +106,20 @@ maps it, and podman additionally provides `host.containers.internal` for the sam
 > run with the fix below. You should only reach this entry if the check could not reach the machine to
 > judge it (it stays silent rather than guessing), or on a version of the kit that predates it.
 
-**Symptom** — minutes of dots, then a failure that blames the wrong thing:
+**Symptom** — minutes of dots, then the wait gives up and prints the studio container's state and the end
+of its log:
 
 ```
-==> Waiting for studio at http://localhost:60031 ...........................
-==> Minting permanent admin API token…
-Login failed for you@example.com — check the admin email/password (./run.sh --reset to re-enter).
+==> Waiting for studio at http://localhost:60031 ........................... timed out.
+The studio did not answer http://localhost:60031/healthz within 4.5 minutes.
+    duplo-ai-studio container: running, exit code 0
+    Last 30 lines of its log:
+      ...
 ```
+
+If the container dies outright (or crashes and is restarted), `run.sh` stops as soon as it sees that,
+with the exit code. Exit 139 is a segfault, usually the amd64 image running emulated on Apple Silicon.
+Older kits instead went on to a `Login failed` message that blamed the password.
 
 The studio container looks healthy — `podman ps` reports `Up`. Its log does not:
 
