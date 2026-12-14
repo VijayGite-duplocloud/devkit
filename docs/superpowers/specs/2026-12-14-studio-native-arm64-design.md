@@ -30,12 +30,13 @@ PR #45.
 
 - `_runtime.sh` gains `runtime_service_state <service>` (impure: asks the runtime for the service container's
   `status exit-code restart-count`) and `runtime_service_died <baseline-restarts> <state>` (pure: the policy).
-- The container died when its status is `exited`, `dead` or `restarting`, or its restart count rose past the
-  baseline taken right after `compose up`. The baseline matters because the studio has
-  `restart: unless-stopped`: a crash shows up as a restart, not as `exited`, and a container kept from an earlier
-  run may already carry restarts.
-- `runtime_service_report <service> <state>` prints the exit code, a one-line meaning for 139 (segfault; on
-  Apple Silicon usually an amd64 image under emulation, so check `STUDIO_PLATFORM`) and 137 (killed, usually
+- The container died when its status is `exited` or `dead`, or its restart count is two or more past the
+  baseline taken right after `compose up`. One restart is forgiven, because `restart: unless-stopped` may heal
+  it (a studio that started before mongo was ready), so `restarting` after a single crash still reads as alive.
+  The baseline matters because a crash shows up as a restart, not as `exited`, and a container kept from an
+  earlier run may already carry restarts.
+- `runtime_service_report <service> <state>` prints the exit code, a short meaning for 134 and 139 (abort and
+  segfault; on Apple Silicon usually an amd64 image under emulation, with the ways out) and 137 (killed, usually
   out of memory), and the last 30 lines of the service's log.
 - `run.sh`'s studio wait checks the state each pass. When the container died, it reports and exits 1. When the
   wait times out (a crash can leave the container "Up", see `runtime_rosetta_check`), it reports the state and

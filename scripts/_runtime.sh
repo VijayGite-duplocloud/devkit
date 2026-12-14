@@ -622,7 +622,9 @@ runtime_service_report() {
       134|139)
            echo "    Exit $code is a crash (134 abort, 139 segfault). On Apple Silicon that is usually an amd64 image running"
            echo "    emulated: remove STUDIO_PLATFORM from .env if it pins amd64, or check this tag publishes arm64"
-           echo "    (\`${RUNTIME:-docker} manifest inspect <image>\`)." ;;
+           echo "    (\`${RUNTIME:-docker} manifest inspect <image>\`). A tag with no arm64 build needs Rosetta: use Docker"
+           echo "    Desktop, or a podman machine with the applehv provider and Rosetta on. See docs/troubleshooting.md,"
+           echo "    \"./run.sh hangs on Waiting for studio (Apple Silicon)\"." ;;
       137) echo "    Exit 137 means it was killed, usually out of memory. Give Docker or the podman machine more memory." ;;
     esac
     echo "    Last 30 lines of its log:"

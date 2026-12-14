@@ -491,7 +491,7 @@ t "the report names the exit code and includes the log tail"
 OUT="$(report 1)"
 case "$OUT" in *"exit code 1"*"log line one"*"log line two"*) ok ;; *) bad "got: $OUT" ;; esac
 t "exit 139 (segfault) points at STUDIO_PLATFORM and the tag's arches"
-case "$(report 139)" in *STUDIO_PLATFORM*"manifest inspect"*) ok ;; *) bad "no emulation hint" ;; esac
+case "$(report 139)" in *STUDIO_PLATFORM*"manifest inspect"*"Docker"*"Desktop"*troubleshooting*) ok ;; *) bad "no emulation hint or way out" ;; esac
 t "exit 134 (abort, the documented QEMU failure) gets the same hint"
 case "$(report 134)" in *STUDIO_PLATFORM*) ok ;; *) bad "no emulation hint for 134" ;; esac
 t "exit 137 says out of memory"
@@ -570,7 +570,9 @@ if [ -n "$UPL" ] && [ -n "$BASEL" ] && [ "$BASEL" -gt "$UPL" ] && grep -q 'runti
 else bad "compose up at ${UPL:-?}, baseline at ${BASEL:-?}"; fi
 
 t "run.sh reports and exits when the studio wait times out, instead of falling through to login"
-WAIT="$(awk '/Waiting for studio at/,/Minting permanent admin API token/' run.sh)"
+# Scoped to the timeout branch alone (its "timed out" echo to its closing fi): the died branch above also
+# reports and exits 1, so a wider range would stay green with the timeout's exit removed.
+WAIT="$(awk '/echo " timed out\."/,/^fi$/' run.sh)"
 if printf '%s' "$WAIT" | grep -q 'timed out' && printf '%s' "$WAIT" | grep -q 'runtime_service_report' \
    && printf '%s' "$WAIT" | grep -q 'exit 1'; then ok; else bad "no timeout report + exit in the studio wait"; fi
 
