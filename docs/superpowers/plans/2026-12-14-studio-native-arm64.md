@@ -37,7 +37,8 @@
 
 - [ ] Tests in `tests/test-runtime.sh`, section "studio exit detection":
   `runtime_service_died 0 "exited 139 0"` → 0; `0 "dead 1 0"` → 0; `0 "restarting 139 2"` → 0;
-  `0 "running 0 1"` → 0 (restarted since baseline); `3 "running 0 3"` → 1 (restarts from an earlier run);
+  `0 "running 0 2"` → 0 (two restarts since the baseline); `0 "running 0 1"` → 1 (one restart is forgiven);
+  `0 "restarting 1 1"` → 1; `3 "running 0 4"` → 1 (restarts from an earlier run);
   `0 "running 0 0"` → 1; `0 ""` → 1; `0 "created 0 0"` → 1.
   `runtime_service_report` with a stubbed `$RUNTIME` printing logs: output names the exit code, mentions
   `STUDIO_PLATFORM` for 139, "out of memory" for 137, and includes the stub's log lines.

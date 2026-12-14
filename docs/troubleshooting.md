@@ -111,7 +111,7 @@ of its log:
 
 ```
 ==> Waiting for studio at http://localhost:60031 ........................... timed out.
-The studio did not answer http://localhost:60031/healthz within 4.5 minutes.
+The studio did not answer http://localhost:60031/healthz within 283 seconds.
     duplo-ai-studio container: running, exit code 0
     Last 30 lines of its log:
       ...
