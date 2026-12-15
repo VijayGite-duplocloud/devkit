@@ -14,6 +14,10 @@
 # Usage: ./scripts/build-extension.sh [--native] [--validate-only] <extension-dir>   # e.g. ./extension or samples/helloworld
 # --validate-only runs just the manifest/naming gate (no SDK fetch, no builder, no build) and exits.
 set -euo pipefail
+# Byte-wise text handling for every step and child, as in the builder container. A macOS shell's UTF-8 locale makes
+# BSD grep miss AdminResourcesController in the SDK's DLL bytes (a false "host SDK has no AdminResourcesController"
+# on --native), and makes awk and sed abort on a source file with a non-UTF-8 byte.
+export LC_ALL=C
 # _builder.sh is sourced before the cd so the license path and the ArmDot directory resolve against the caller's
 # directory, not the repo root. It defines functions only, and builder_dispatch (below) is what needs _target.sh
 # sourced first.
