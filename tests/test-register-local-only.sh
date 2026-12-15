@@ -66,9 +66,38 @@ t "run.sh failure hints tell the user to set DUPLO_TARGET=local"
 if ! grep -E '(run|re-run) \./scripts/register-|: +\./scripts/register-' run.sh | grep -q .; then ok; else bad "hint without DUPLO_TARGET=local"; fi
 
 t "run.sh pins DUPLO_TARGET=local and DUPLO_BASE before any register-* call"
-PIN="$(grep -n '^export DUPLO_TARGET=local DUPLO_BASE=' run.sh | head -1 | cut -d: -f1)"
-FIRST="$(grep -nE '^[^#]*\./scripts/register-' run.sh | grep -vE 'echo|manually|re-run' | head -1 | cut -d: -f1)"
-if [ -n "$PIN" ] && [ -n "$FIRST" ] && [ "$PIN" -lt "$FIRST" ]; then ok; else bad "pin=$PIN first-register=$FIRST"; fi
+# The pin must exist once, follow the API= line it reads, and precede every line that runs a register-* script.
+# A "run" line is any non-comment line naming ./scripts/register-* that is not an echo (failure hints).
+pin_check() { # $1 = file; prints the first problem, or nothing
+  local f="$1" pins api runs n
+  pins="$(grep -n '^export DUPLO_TARGET=local DUPLO_BASE=' "$f" | cut -d: -f1)"
+  [ "$(grep -c . <<<"$pins")" = 1 ] && [ -n "$pins" ] \
+    || { echo "expected exactly one 'export DUPLO_TARGET=local DUPLO_BASE=' line, found: ${pins:-none}"; return; }
+  api="$(grep -nE '^[[:space:]]*API=' "$f" | head -1 | cut -d: -f1)"
+  [ -n "$api" ] || { echo "no API= line"; return; }
+  [ "$pins" -gt "$api" ] || { echo "pin (line $pins) precedes API= (line $api)"; return; }
+  runs="$(grep -nE '\./scripts/register-' "$f" | grep -vE '^[0-9]+:[[:space:]]*#' | grep -vE '^[0-9]+:[[:space:]]*echo ')"
+  [ -n "$runs" ] || { echo "no register-* call found"; return; }
+  while IFS= read -r n; do
+    [ "${n%%:*}" -gt "$pins" ] || { echo "register-* call before the pin (line $pins): line $n"; return; }
+  done <<<"$runs"
+}
+PROBLEM="$(pin_check run.sh)"
+if [ -z "$PROBLEM" ]; then ok; else bad "$PROBLEM"; fi
+
+# The check itself must catch a misplaced call, a duplicated pin and a pin above API=.
+t "the pin check rejects a register-* call above the pin, a second pin and a pin above API="
+FX="$TMP/run.fixture"
+printf 'API=x\n./scripts/register-agent.sh\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\n' > "$FX"
+P1="$(pin_check "$FX")"
+printf 'API=x\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\n' > "$FX"
+P2="$(pin_check "$FX")"
+printf 'export DUPLO_TARGET=local DUPLO_BASE="$API"\nAPI=x\n./scripts/register-agent.sh\n' > "$FX"
+P3="$(pin_check "$FX")"
+printf 'API=x\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\n# ./scripts/register-x.sh\n  echo "run ./scripts/register-x.sh"\nif ./scripts/register-llm.sh; then :; fi\n' > "$FX"
+P4="$(pin_check "$FX")"
+if grep -q 'line 2:' <<<"$P1" && grep -q 'exactly one' <<<"$P2" && grep -q 'precedes API=' <<<"$P3" && [ -z "$P4" ]
+then ok; else bad "p1=$P1 | p2=$P2 | p3=$P3 | p4=$P4"; fi
 
 t "switch-llm.sh pins the local target on its register-llm.sh call"
 if grep -qE 'DUPLO_TARGET=local DUPLO_BASE=.* \\$' scripts/switch-llm.sh && grep -A1 'DUPLO_TARGET=local DUPLO_BASE=' scripts/switch-llm.sh | grep -q 'register-llm.sh'; then ok; else bad "not pinned"; fi
