@@ -94,7 +94,7 @@ printf 'API=x\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\nexport DUPLO_TARGET=
 P2="$(pin_check "$FX")"
 printf 'export DUPLO_TARGET=local DUPLO_BASE="$API"\nAPI=x\n./scripts/register-agent.sh\n' > "$FX"
 P3="$(pin_check "$FX")"
-printf 'API=x\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\n# ./scripts/register-x.sh\n  echo "run ./scripts/register-x.sh"\nif ./scripts/register-llm.sh; then :; fi\n' > "$FX"
+printf 'API=x\n# ./scripts/register-x.sh\n  echo "run ./scripts/register-x.sh"\nexport DUPLO_TARGET=local DUPLO_BASE="$API"\nif ./scripts/register-llm.sh; then :; fi\n' > "$FX"
 P4="$(pin_check "$FX")"
 if grep -q 'line 2:' <<<"$P1" && grep -q 'exactly one' <<<"$P2" && grep -q 'precedes API=' <<<"$P3" && [ -z "$P4" ]
 then ok; else bad "p1=$P1 | p2=$P2 | p3=$P3 | p4=$P4"; fi
