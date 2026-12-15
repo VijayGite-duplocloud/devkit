@@ -62,6 +62,11 @@ An explicitly requested runtime that turns out to be unusable is a **hard error*
 silently building with something other than what you asked for is never right. Auto-detection finding
 nothing may still fall back to a native toolchain build.
 
+That applies only when the build is going to use a container. `RUNTIME` is ignored, and a missing one is
+not an error, when the build runs natively: with `--native` or `DUPLO_BUILD_NATIVE`, or when the build is
+already running inside a container (the builder image, where `.env` is bind-mounted, so the host's
+`RUNTIME=podman` is read again in an image that has no podman).
+
 `RUNTIME` does not select a *low-level* OCI runtime. `runc`, `crun`, `youki` and `runsc` are not valid
 values — they run an already-unpacked bundle by path and have no images, registries or compose. Choose
 one through your CLI instead (`podman --runtime crun`).
