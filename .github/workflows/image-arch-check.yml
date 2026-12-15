@@ -1,6 +1,6 @@
 # Fails when a duplocloud image this kit pins does not publish both linux/amd64 and linux/arm64.
 #
-# WHY: every devkit release is now expected to publish multi-arch (scripts/_runtime.sh no longer pins
+# WHY: every devkit release is now expected to publish multi-arch (docker-compose.yml no longer pins
 # the studio platform), so a single-arch tag silently falls back to emulation on Apple Silicon instead
 # of being caught — the retained Rosetta check only fires on an EXPLICIT amd64 pin, and cannot see an
 # unset platform resolving to the wrong thing. See scripts/check-image-arches.sh for the full rationale.

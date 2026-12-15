@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "1.0",
+  "id": "duplo.samples.dep-paid",
+  "name": "Dependency Paid",
+  "version": "0.1.0",
+  "agent": "Infrastructure",
+
+  "sdkVersion": "REPLACED_BY_SKILL_FROM_sdk-version_ENDPOINT",
+  "backend": {
+    "assemblyDir": "duplo.samples.dep-paid/0.1.0/backend",
+    "entryAssembly": "Duplo.Extension.DepPaid.dll"
+  },
+
+  "resources": [
+    {
+      "ticketOriginType": "DepPaid",
+      "restSegment": "extensions/dep-paids",
+      "subType": "dep-paid",
+      "archetype": "typed",
+      "entityType": "Duplo.Extension.DepPaid.DepPaid",
+      "specType": "Duplo.Extension.DepPaid.DepPaidSpec",
+      "resultType": "Duplo.Extension.DepPaid.DepPaidResult",
+      "hooksType": "Duplo.Extension.DepPaid.DepPaidHooks",
+      "serviceType": "Duplo.Extension.DepPaid.DepPaidService"
+    }
+  ],
+
+  "skills": [
+    { "folder": "duplo.samples.dep-paid/0.1.0/skills/provision-dep-paid", "isBuiltIn": true }
+  ],
+  "skillMappings": [
+    { "originType": "DepPaid", "subType": "dep-paid", "skillNames": ["provision-dep-paid"], "timeout": { "provision": 300, "deprovision": 120 } }
+  ],
+
+  "frontend": {
+    "remote": {
+      "remoteName": "duploExtensionDepPaid",
+      "remoteEntry": "/v1/aiservicedesk/extensions/duplo.samples.dep-paid/fe/remoteEntry.json",
+      "exposedModule": "./Extension",
+      "type": "module"
+    },
+    "menus": [
+      {
+        "id": "duplo.samples.dep-paid-dep-paid",
+        "title": "Dependency Paid",
+        "type": "item",
+        "matIcon": "puzzle",
+        "relativeUrl": "extensions/dep-paids",
+        "order": 60
+      }
+    ],
+    "routes": [
+      { "path": "extensions/dep-paids", "resourceType": "DepPaid", "subType": "dep-paid" }
+    ]
+  }
+}

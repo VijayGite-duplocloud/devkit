@@ -12,7 +12,12 @@
 # real Anthropic API" — a different code path that would send the gateway's token nowhere useful — so
 # blanking ANTHROPIC_API_KEY here is load-bearing, exactly like bedrock-instance-role blanks AWS keys.
 
-GATEWAY_DEFAULT_MODEL="claude-sonnet-5"
+GATEWAY_DEFAULT_MODEL="claude-sonnet-5-5"
+# Earlier values of GATEWAY_DEFAULT_MODEL (space-separated). The gateway arm keeps the .env model across
+# runs, so a .env still holding one of these exactly (almost always the prompt's default, accepted) is
+# upgraded to the current default; see provider_gateway_configure. Only these bare ids — a gateway's own
+# names (e.g. OpenRouter's anthropic/claude-sonnet-5) are never touched.
+GATEWAY_PREVIOUS_DEFAULTS="claude-sonnet-5"
 # Context-window defaults, set on the gateway path ONLY. A gateway usually serves model ids the Claude
 # CLI does not recognise, and an unrecognised id has no known context window: long sessions then hard-400
 # instead of compacting. Declaring both up front makes that work without the user having to know the
@@ -46,6 +51,13 @@ gateway_set_default() { # envkey flagval default
   setenv "$1" "$v"
 }
 
+# One line printed under run.sh's interactive provider menu (both variants). Nothing in the menu says
+# option 3 is how you reach a non-Claude model, or that you need a gateway already running, so point at
+# the page that explains both. stderr, like the menu itself; never printed on a --model / .env run.
+gateway_menu_note() {
+  printf '  Want Gemini, GPT or an open-weight model instead of Claude? Pick 3 (LLM gateway) — see docs/llm-gateways.md\n' >&2
+}
+
 provider_gateway_configure() {
   local url token model
   if [ "$NONINTERACTIVE" != 1 ] && [ -z "$F_GATEWAY_URL" ] && [ -z "$(getenv ANTHROPIC_BASE_URL)" ]; then
@@ -59,13 +71,13 @@ provider_gateway_configure() {
     1. the gateway's base URL  — the address your gateway documents for Anthropic-style requests,
                                  e.g. https://openrouter.ai/api. Do not include /v1/messages.
                                  For a gateway running on THIS machine (a local Bifrost, say) use
-                                 http://host.docker.internal:8080, not localhost — the agent runs
-                                 in a container, where localhost is the container itself.
+                                 http://host.docker.internal:8080/anthropic, not localhost — the
+                                 agent runs in a container, where localhost is the container itself.
     2. an access token         — the API key or bearer token the gateway gave you. Just press Enter
                                  if your gateway doesn't require one (a local Bifrost, for instance).
     3. a model name            — exactly as your gateway lists it. OpenRouter uses names like
-                                 anthropic/claude-sonnet-5; a pass-through gateway usually takes
-                                 the plain Anthropic id, e.g. claude-sonnet-5.
+                                 anthropic/claude-sonnet-5-5; a pass-through gateway usually takes
+                                 the plain Anthropic id, e.g. claude-sonnet-5-5.
 
 TXT
   fi
@@ -88,7 +100,17 @@ TXT
   token="$(gateway_resolve_optional "$F_GATEWAY_TOKEN" ANTHROPIC_AUTH_TOKEN \
              'Gateway access token / API key (press Enter if your gateway needs none)')"
 
-  model="$F_GATEWAY_MODEL"; [ -z "$model" ] && model="$(getenv CLAUDE_MODEL)"
+  model="$F_GATEWAY_MODEL"
+  if [ -z "$model" ]; then
+    model="$(getenv CLAUDE_MODEL)"
+    # Plain string equality per entry, as in _provider_subscription.sh — no glob matching on .env input.
+    for prev in $GATEWAY_PREVIOUS_DEFAULTS; do
+      if [ "$model" = "$prev" ]; then
+        echo "    note: CLAUDE_MODEL was the previous default '$model' — moving to $GATEWAY_DEFAULT_MODEL (pass --gateway-model to keep another)." >&2
+        model="$GATEWAY_DEFAULT_MODEL"; break
+      fi
+    done
+  fi
   if [ -z "$model" ] && [ "$NONINTERACTIVE" != 1 ]; then
     read -r -p "Model name as your gateway lists it [$GATEWAY_DEFAULT_MODEL]: " model
   fi

@@ -7,8 +7,8 @@ Questions people ask before they have a problem. If something is already broken,
 
 ### Can I use this in production?
 
-No. The dev kit and the container images it runs are licensed for **local development only**. See
-[TERMS.md](../TERMS.md). For a production license, contact **sales@duplocloud.net**.
+Yes. The Starter Tier can run in production, within the limits your license sets (for example, the number of
+users and Agents). See [TERMS.md](../TERMS.md). For Pro or Enterprise licensing, contact **sales@duplocloud.net**.
 
 ### What does the license actually let me do?
 
@@ -19,19 +19,19 @@ Two different things are in this repo:
   [LICENSE](../LICENSE).
 - **The container images and the vendored UI library are not.** The `quay.io/duplocloud/*` images and the
   `@duplocloud-internal/ng-common-lib` tarball are proprietary, licensed under [TERMS.md](../TERMS.md), and
-  may not be modified. You may build extensions against the library and ship what your build bundles into a
-  compiled extension; you may not republish, repackage, or modify it.
+  may not be modified. You may build agents against the library and ship what your build bundles into a
+  compiled agent; you may not republish, repackage, or modify it.
 
 [NOTICE](../NOTICE) is the full boundary, and Apache-2.0 §4(d) requires you to keep it in any
 redistribution.
 
-### Who owns the extensions I write?
+### Who owns the agents I write?
 
 You do. DuploCloud claims no rights in anything you write under `extensions/`. See [NOTICE](../NOTICE).
 
 ### Can I contribute back?
 
-Improvements to the *framework* are welcome. Your own extensions belong in your repo, not upstream. See
+Improvements to the *framework* are welcome. Your own agents belong in your repo, not upstream. See
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Running it
@@ -39,9 +39,18 @@ Improvements to the *framework* are welcome. Your own extensions belong in your 
 ### Do I need a DuploCloud account?
 
 No account, but three things: the ability to pull `quay.io/duplocloud/*` (run `docker login quay.io` if the
-pull is denied), an LLM key for the agent — Anthropic, Azure AI Foundry, or AWS Bedrock — and an **email
-address you can receive mail at**, because the stack is licensed. On an EC2 instance whose IAM role can already invoke Bedrock,
-`run.sh` offers a keyless option and you need no LLM key at all.
+pull is denied), access to an LLM for the agent — an Anthropic API key, AWS Bedrock, an
+[LLM gateway](llm-gateways.md), or your own Claude Code subscription (Azure AI Foundry also works, set by
+hand in `.env`) — and an **email address you can receive mail at**, because the stack is licensed. On an
+EC2 instance whose IAM role can already invoke Bedrock, `run.sh` offers a keyless option and you need no LLM
+key at all.
+
+### Can I use Gemini, GPT, or another non-Claude model?
+
+Yes, through an LLM gateway: option 3 in `./run.sh`'s menu. The agent speaks only the Anthropic Messages
+API, so a gateway that exposes an Anthropic-compatible endpoint (OpenRouter, Bifrost, LiteLLM, …) translates
+for it. `run.sh` doesn't deploy the gateway; you need one running already. See
+[LLM gateways](llm-gateways.md).
 
 ### Do I need a license key, and where does it come from?
 
@@ -65,8 +74,9 @@ Yes. Set `DUPLO_TARGET=remote` with `DUPLO_HOST` and `DUPLO_TOKEN` (an Administr
 
 ### Can I run it on Windows, WSL, or an ARM Mac?
 
-- **ARM Macs (Apple Silicon)** — yes. The studio image is amd64-only and runs under emulation;
-  `STUDIO_PLATFORM=linux/amd64` in `.env.example` handles this. Expect it to be slower than native.
+- **ARM Macs (Apple Silicon)** — yes, natively. The studio tags the kit pins publish arm64 alongside amd64
+  and the platform is unpinned, so the native image is pulled and nothing is emulated. A feature-branch tag
+  built for amd64 only (passed with `--studio-tag`) still runs emulated.
 - **Windows and WSL** — use WSL 2 with Ubuntu and run everything from inside it. Docker Compose v2 and
   `python3` are the only hard requirements and the scripts are POSIX shell. See
   [Windows: set up WSL](getting-started/windows-wsl.md).
@@ -74,15 +84,25 @@ Yes. Set `DUPLO_TARGET=remote` with `DUPLO_HOST` and `DUPLO_TOKEN` (an Administr
 ### What are the prerequisites?
 
 Docker with Compose v2, `python3`, an LLM key, and an email address you can receive mail at (the license
-verification link goes there). That is the whole list — building an extension needs nothing extra on your
+verification link goes there). That is the whole list — building an agent needs nothing extra on your
 machine, because the build runs in a container. See [Prerequisites](getting-started/prerequisites.md).
 
-### Do I need .NET and Node installed to build an extension?
+### Do I need .NET and Node installed to build an agent?
 
-No. `./scripts/build-extension.sh` runs the build inside a toolchain container that ships .NET SDK 8 and
+No. `./scripts/build-extension.sh` runs the build inside a toolchain container that ships .NET SDK 10 and
 Node 22, and starts it for you; the first build pulls that image, or builds it locally from
 `build/Dockerfile.builder` if the pull fails. If you already have a toolchain and would rather use it, pass
 `--native` or set `DUPLO_BUILD_NATIVE=1`.
+
+### Which .NET version does my agent build for?
+
+Whichever the host it builds against needs. The build reads the host's SDK version and picks the target
+framework from it: SDK 1.2.0 and later moved the host to .NET 10, so those builds target `net10.0`, and an
+older SDK gives `net8.0`. The framework is passed to the build as a property, so the `net8.0` in your csproj
+is only what an IDE opens the project with, and nothing in the agent changes when a host moves. A
+`net10.0` build does not load on a .NET 8 host, and the installer matches builds to hosts by SDK version, so
+a host only ever receives a build it can load. The .NET 10 SDK builds both, and a build that needs a newer
+SDK than the toolchain ships stops before publishing and says which.
 
 ### Will this clash with a DuploCloud platform I already run locally?
 
@@ -96,7 +116,7 @@ stacks can run at the same time. See [configuration.md](configuration.md#host-po
 `./scripts/upgrade_dev_kit.sh --version <branch|tag>`. It refreshes framework-owned paths and never touches
 `extensions/` or `.env`. See [upgrading.md](upgrading.md).
 
-### Will an upgrade overwrite my extensions?
+### Will an upgrade overwrite my agents?
 
 No. `extensions/` is not in the framework allowlist, and neither is `.env`. Docs you add under `docs/` also
 survive — that directory is merged, not mirrored.
@@ -107,12 +127,14 @@ survive — that directory is merged, not mirrored.
 
 The stack runs entirely on your machine. Three things leave it:
 
-- **Your LLM provider.** The agent sends prompts to Anthropic, Azure, or Bedrock using the key **you**
-  supply, under that provider's terms.
+- **Your LLM provider.** The agent sends prompts to the provider you chose — Anthropic, AWS Bedrock, Azure
+  AI Foundry, an [LLM gateway](llm-gateways.md) (and whichever model provider it forwards to), or Anthropic
+  under your own Claude Code subscription — using the credentials **you** supply, under that provider's
+  terms.
 - **Usage metrics**, if you opt in inside the UI — see the next question and [PRIVACY.md](../PRIVACY.md).
 - **Image pulls** from `quay.io`.
 
-Your tickets, extensions, and platform data stay in your local Mongo and file store.
+Your tickets, agents, and platform data stay in your local Mongo and file store.
 
 ### What is collected?
 

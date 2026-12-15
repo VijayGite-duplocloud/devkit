@@ -1,7 +1,7 @@
-# DuploCloud Extension Developer Kit — local platform from PUBLISHED images.
+# DuploCloud Agent Developer Kit — local platform from PUBLISHED images.
 #
 # Nothing here builds from source. Every service pulls a published image, pinned by a tag in .env.
-# Start with ./run.sh (pulls + brings the stack up). Build/deploy extensions with scripts/.
+# Start with ./run.sh (pulls + brings the stack up). Build/deploy agents with scripts/.
 #
 # Image tags (see .env): the UI is tagged by its git SHA; the studio + agent by the pipeline's
 # deploy_tag. Set the matching feature-branch tags in .env before ./run.sh.
@@ -11,13 +11,19 @@ services:
     image: mongo:7.0.14
     restart: unless-stopped
     ports:
-      - "${MONGO_PORT:-27017}:27017"
+      # Bound to 127.0.0.1 deliberately: the dev kit is documented as running on EC2 hosts, so a bare
+      # "27017:27017" would hand full read/write on every database to anything that can reach the host.
+      # The studio reaches mongo in-network at mongo:27017. The loopback port stays published so mongosh
+      # and Compass work from the host.
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     environment:
+      # run.sh generates the password once into .env. Mongo applies it only when it initialises an empty
+      # data volume, so changing it later needs ./run.sh --reset.
       - MONGO_INITDB_ROOT_USERNAME=authuser
-      - MONGO_INITDB_ROOT_PASSWORD=authpass
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
       - MONGO_INITDB_DATABASE=auth-service
     volumes:
-      # loaded_extensions records live here → previously-loaded extensions are replayed on restart.
+      # loaded_extensions records live here → previously-loaded agents are replayed on restart.
       - mongo_data:/data/db
 
   # Vector database backing the Knowledge Base. Always on, like mongo — one code path, and the
@@ -27,9 +33,8 @@ services:
     image: qdrant/qdrant:v1.18.2
     restart: unless-stopped
     ports:
-      # Bound to 127.0.0.1 deliberately, unlike the mongo line above: the fixed API key below is only
-      # safe because nothing off this host can reach Qdrant, and the dev kit is documented as running on
-      # EC2 hosts. A bare "6333:6333" would publish it on every interface.
+      # Bound to 127.0.0.1 for the same reason as mongo above: the fixed API key below is only safe
+      # because nothing off this host can reach Qdrant.
       - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
     environment:
       # Fixed, and deliberately not a secret — Qdrant is reachable only on the compose network and
@@ -45,7 +50,7 @@ services:
   # One-shot: chown the shared named volumes to uid 1001 so the non-root studio + agent
   # (both appuser 1001) can write them. Named volumes are created root-owned, on first start and again after
   # `run.sh --reset` or `stop.sh --wipe` removes them, so this runs every startup (see the services' depends_on).
-  # Both processes writing as 1001 keeps ticket/skill/extension dirs interoperable.
+  # Both processes writing as 1001 keeps ticket/skill/AI-agent dirs interoperable.
   # The installer's state volume goes to 65532 instead, the distroless nonroot user its image runs as.
   init-perms:
     image: busybox:1.36
@@ -61,18 +66,24 @@ services:
 
   duplo-ai-studio:
     image: quay.io/duplocloud/backend:${STUDIO_TAG}
-    # Feature-branch studio images are built amd64-only (arm64 is built on main). On Apple Silicon
-    # this runs under emulation. Override per-arch by setting STUDIO_PLATFORM in .env.
-    platform: ${STUDIO_PLATFORM:-linux/amd64}
+    # A locally built tag is not in the registry: use it when present instead of failing the pull.
+    pull_policy: missing
+    # No platform pin: every studio release publishes amd64 and arm64, so this resolves natively from
+    # the manifest, the same as every other service here. A feature-branch tag built amd64-only still
+    # pulls on arm64 and runs emulated. Set STUDIO_PLATFORM in .env only to force a specific arch (an
+    # amd64-only private mirror, say), which on Apple Silicon then needs Rosetta.
+    platform: ${STUDIO_PLATFORM:-}
     restart: unless-stopped
     ports:
       - "${STUDIO_PORT:-60021}:60021"
     env_file:
       - ./.env
     environment:
-      - MongoDB__ConnectionString=mongodb://authuser:authpass@mongo:27017/?retryWrites=false
+      - MongoDB__ConnectionString=mongodb://authuser:${MONGO_ROOT_PASSWORD}@mongo:27017/?retryWrites=false
       - MongoDB__DatabaseName=duplo-ai-helpdesk
       - ASPNETCORE_URLS=http://+:60021
+      # Reported as the Tag on /app/version (helm sets it from the image tag).
+      - RELEASE_TAG=${STUDIO_TAG}
       # Published-image paths (Dockerfile.core stages resources at /app; SDK feed + extension-studio dir).
       - AIStudio__ResourcesSourcePath=/app/resources
       - AIStudio__SdkFeedPath=/app/sdk
@@ -81,11 +92,15 @@ services:
       - AIStudio__XtermHost=http://localhost:${XTERM_PORT:-6060}
       - LocalFileStorage__RootPath=/data
       - Extensions__InstallerUrl=http://installer:8080
+    # Lets a console running on this machine be reached as host.docker.internal (see docs/configuration.md,
+    # "Pointing at a console other than production"). A no-op on Docker Desktop, which already resolves it.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
-      # Shared /data file store (skills + loaded-extension skill files). Shared with the agent so it can
+      # Shared /data file store (skills + loaded-agent skill files). Shared with the AI agent so it can
       # read the seeded skills. Survives restart.
       - platform_data:/data
-      # Hot-loaded extension bundles unpack to AIStudio:ExtensionStudioPath. Named volume → extensions survive a
+      # Hot-loaded agent bundles unpack to AIStudio:ExtensionStudioPath. Named volume → agents survive a
       # container recreate; ExtensionReplayHostedService re-registers the Active records on boot.
       - extension_studio_data:/app/extension-studio
     depends_on:
@@ -94,12 +109,13 @@ services:
       init-perms:
         condition: service_completed_successfully
 
-  # Installs and upgrades extensions in the studio: each build that changes in extensions/[name]/dist/ while it runs,
-  # and a catalog extension when the Available tab asks. Only the studio calls it, signing each call with the shared JWT
+  # Installs and upgrades agents in the studio: each build that changes in extensions/[name]/dist/ while it runs,
+  # and a catalog agent when the Available tab asks. Only the studio calls it, signing each call with the shared JWT
   # secret, so no host port is published.
   installer:
     # Defaults to .env.example's pin, so `docker compose up` before run.sh copies INSTALLER_TAG into .env still starts.
-    image: quay.io/duplocloud/helpdesk-installer:${INSTALLER_TAG:-main-af01f400}
+    image: quay.io/duplocloud/helpdesk-installer:${INSTALLER_TAG:-main-0f401169}
+    pull_policy: missing
     restart: unless-stopped
     environment:
       - INSTALLER_PLATFORM=compose
@@ -124,11 +140,15 @@ services:
       - EXTENSIONS_LAYERS=${EXTENSIONS_LAYERS:-}
       - EXTENSIONS_CONFIG_INVALID=${EXTENSIONS_CONFIG_INVALID:-}
       - EXTENSIONS_ENROLLMENT_ID=${EXTENSIONS_ENROLLMENT_ID:-}
-      # The license server's catalog, off while LICENSE_SERVER_URL is empty, so the installer runs on local builds only.
-      - LICENSE_SERVER_URL=${LICENSE_SERVER_URL:-}
-      - URL_ROUTE_URL=${URL_ROUTE_URL:-}
-      - CHANNELS_BASE_URL=${CHANNELS_BASE_URL:-}
-      - CHANNELS_BUCKET=${CHANNELS_BUCKET:-}
+      # Prod catalog when unset. A .env value replaces that key. An empty LICENSE_SERVER_URL leaves the catalog off.
+      - LICENSE_SERVER_URL=${LICENSE_SERVER_URL-https://console.duplocloud.com}
+      - URL_ROUTE_URL=${URL_ROUTE_URL-https://results.prod-apps.duplocloud.net/urls}
+      - CHANNELS_BASE_URL=${CHANNELS_BASE_URL-https://channels.prod-apps.duplocloud.net}
+      - CHANNELS_BUCKET=${CHANNELS_BUCKET-duplo-helpdesk-channels}
+    # Lets a console running on this machine be reached as host.docker.internal (see docs/configuration.md,
+    # "Pointing at a console other than production"). A no-op on Docker Desktop, which already resolves it.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       # The status record. A named volume, so it survives a recreate and goes with the database on `down -v`.
       - installer_state:/var/lib/installer
@@ -137,26 +157,33 @@ services:
       init-perms:
         condition: service_completed_successfully
 
+  # No published port. The exec endpoint runs scripts inside this container, which holds the LLM and cloud
+  # credentials and reaches the privileged dind daemon. The studio reaches it in-network at
+  # http://claude-code-agent:8000, which is all anything needs.
   claude-code-agent:
     image: quay.io/duplocloud/duplo-agent:${AGENT_TAG}
     restart: unless-stopped
-    ports:
-      - "${AGENT_PORT:-8000}:8000"
     environment:
       - PERSISTENT_VOLUME_STORAGE=/data
+      # Reported as the Tag on /app/version (helm sets it from the image tag).
+      - RELEASE_TAG=${AGENT_TAG}
+      # Every route but health requires this bearer once it is set. The studio reads the same value from .env
+      # through its env_file and sends it on each agent call. Empty, the agent accepts any caller.
+      - CCA_API_AUTH_TOKEN=${Agent__ApiAuthToken:-}
       - AGENT_CALLBACK_BASE_URL=http://duplo-ai-studio:60021
       - DCAF_TOOL_CALL_LIMIT=15
       - DCAF_DEFAULT_TOOLKIT=true
       - ENABLE_WEB_SEARCH=true
       - WEB_SEARCH_BACKEND=auto
       - APPROVAL_CALLBACK_TIMEOUT=50
-      - MCP_TIMEOUT=1800
+      # Milliseconds (30s, the CLI default). A slower remote MCP server is marked failed and shows a false Connect prompt.
+      - MCP_TIMEOUT=30000
       - CCA_DISABLE_BWRAP=true
       - CLAUDECODE=''
       # ── LLM provider (agent picks by precedence: ANTHROPIC_API_KEY → gateway (ANTHROPIC_BASE_URL
       #    without a key) → Azure Foundry → CLAUDE_CODE_OAUTH_TOKEN → AWS Bedrock). Set the one you use
       #    in .env; the rest stay empty. ──
-      - CLAUDE_MODEL=${CLAUDE_MODEL:-claude-sonnet-5}
+      - CLAUDE_MODEL=${CLAUDE_MODEL:-claude-sonnet-5-5}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       # Your own Claude Code subscription (`./run.sh --model subscription`). Sits next-to-last in the
       # agent's precedence chain, deliberately: a token exported in a shell must never displace a
@@ -190,7 +217,7 @@ services:
       init-perms:
         condition: service_completed_successfully
 
-  # Docker-in-Docker daemon for the agent, mirroring the dind sidecar in the helpdesk-helm chart.
+  # Docker-in-Docker daemon for the agent, mirroring the dind sidecar in the duplo-ai-helm chart.
   #
   # network_mode joins claude-code-agent's network namespace — the compose equivalent of a pod's
   # shared netns — so dockerd bound to 127.0.0.1 is reachable by the agent and by nothing else: not
@@ -259,8 +286,19 @@ services:
       - ./nginx/default.conf:/tpl/default.conf:ro
       - nginx_conf:/out
 
+  # Writes the AI UI's release.json, the file helm serves from a downwardAPI volume; missing, the Tag shows "—".
+  init-ui-release:
+    image: busybox:1.36
+    command:
+      - sh
+      - -c
+      - printf '{"release_tag":"%s"}' '${UI_TAG}' > /out/release.json
+    volumes:
+      - ui_release:/out
+
   duplo-ui:
     image: quay.io/duplocloud/duplo-ai-helpdesk-ui:${UI_TAG}
+    pull_policy: missing
     restart: unless-stopped
     ports:
       - "${UI_PORT:-4200}:8080"
@@ -269,22 +307,30 @@ services:
       # (same-origin, no CORS). The whole directory is replaced: the image ships only default.conf in
       # there, and tests/test-ui-nginx.sh guards that assumption.
       - nginx_conf:/etc/nginx/conf.d:ro
+      - ui_release:/usr/share/nginx/html/ai-suite-dist/release:ro
     depends_on:
       duplo-ai-studio:
         condition: service_started
       init-nginx-conf:
         condition: service_completed_successfully
+      init-ui-release:
+        condition: service_completed_successfully
 
+  # Published on loopback only: the container runs privileged and the terminal server authenticates nobody, so a
+  # bare "6060:6060" would hand a root shell on this host to anything that can reach it. The browser reaches it at
+  # http://localhost:$XTERM_PORT (AIStudio__XtermHost above), which loopback still serves.
   xterm:
     image: quay.io/duplocloud/duplo-xterm:${XTERM_TAG:-main-d323e0b}
     restart: unless-stopped
     privileged: true
     ports:
-      - "${XTERM_PORT:-6060}:6060"
+      - "127.0.0.1:${XTERM_PORT:-6060}:6060"
     environment:
-      - CORS_ORIGIN=*
+      # The origins the socket.io server accepts, unset meaning every origin. The portal is served from
+      # localhost on UI_PORT, and some people type 127.0.0.1 instead, so both are listed.
+      - ALLOWED_ORIGINS=http://localhost:${UI_PORT:-4200},http://127.0.0.1:${UI_PORT:-4200}
 
-  # Build toolchain for extensions (.NET SDK 8 + Node 22). Behind a profile so the `compose pull`
+  # Build toolchain for agents (.NET SDK 10 + Node 22). Behind a profile so the `compose pull`
   # and `up` in run.sh skip it entirely — a user who only runs the platform never downloads it. The
   # build wrapper starts it on demand with `$RUNTIME compose run --rm --no-deps builder`.
   #
@@ -304,11 +350,11 @@ services:
     # before every build, so the default below is only ever reached by a hand-run `compose run` with no
     # BUILDER_IMAGE set. It is the digest-pinned toolchain regardless of BUILDER_TAG, and must match
     # _BUILDER_PINNED_IMAGE there (use the build scripts, or set BUILDER_IMAGE outright, to pick another).
-    image: ${BUILDER_IMAGE:-quay.io/duplocloud/duplo-extension-builder@sha256:8185e6a74379ae99e145f55608b3bc17e3037e95e64a612a226fe0eb15c0dbcd}
+    image: ${BUILDER_IMAGE:-quay.io/duplocloud/duplo-extension-builder@sha256:b38ad019ca9dfdbd314afbd296f48d8ea00f4c6a606aaa2da824a7ddd7f5a74e}
     # Unset by default, so the build runs on the host's native architecture. Set BUILDER_PLATFORM only
     # to force one (e.g. linux/amd64 if a publish ever ends up amd64-only) — an unset value is dropped
-    # by compose, whereas copying duplo-ai-studio's linux/amd64 default would silently emulate a .NET
-    # build on Apple Silicon.
+    # by compose, the same as duplo-ai-studio, where an amd64 default would silently emulate .NET on
+    # Apple Silicon.
     platform: ${BUILDER_PLATFORM:-}
     # The ids that make dist/ come out owned by the invoking user, exported by scripts/_builder.sh.
     # NOT always `id -u`: under rootless podman the caller is already mapped to uid 0 inside the user
@@ -336,6 +382,10 @@ services:
       # The ArmDot license file. /dev/null stands in when none is set, so the mount is always valid and the
       # variable below stays empty, which build-extension.sh reads as "do not obfuscate".
       - ${ARMDOT_LICENSE_FILE_PATH:-/dev/null}:/run/armdot/license.key:ro
+      # The ArmDot build files, a checkout of armdot/ from duplocloud-internal/.github. The repository's own
+      # build/ stands in when none is set, so the mount is always valid; it holds none of the files, and a
+      # licensed build then fails naming DUPLO_ARMDOT_DIR.
+      - ${DUPLO_ARMDOT_DIR:-./build}:/run/armdot/config:ro
     environment:
       - DUPLO_BUILD_NATIVE=1
       - DUPLO_TARGET=${DUPLO_TARGET:-local}
@@ -349,9 +399,12 @@ services:
       - DUPLO_TOKEN=${DUPLO_TOKEN:-}
       - DUPLO_ADMIN_TOKEN=${DUPLO_ADMIN_TOKEN:-}
       - ARMDOT_LICENSE_FILE_PATH=${ARMDOT_LICENSE_FILE_PATH:+/run/armdot/license.key}
+      - DUPLO_SDK_VERSIONS=${DUPLO_SDK_VERSIONS:-}
+      - DUPLO_ARMDOT_DIR=${DUPLO_ARMDOT_DIR:+/run/armdot/config}
 
 volumes:
   nginx_conf:
+  ui_release:
   mongo_data:
   platform_data:
   extension_studio_data:

@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "1.0",
+  "id": "duplo.samples.dep-free",
+  "name": "Dependency Free",
+  "version": "0.1.0",
+  "agent": "Infrastructure",
+
+  "sdkVersion": "REPLACED_BY_SKILL_FROM_sdk-version_ENDPOINT",
+  "backend": {
+    "assemblyDir": "duplo.samples.dep-free/0.1.0/backend",
+    "entryAssembly": "Duplo.Extension.DepFree.dll"
+  },
+
+  "resources": [
+    {
+      "ticketOriginType": "DepFree",
+      "restSegment": "extensions/dep-frees",
+      "subType": "dep-free",
+      "archetype": "typed",
+      "entityType": "Duplo.Extension.DepFree.DepFree",
+      "specType": "Duplo.Extension.DepFree.DepFreeSpec",
+      "resultType": "Duplo.Extension.DepFree.DepFreeResult",
+      "hooksType": "Duplo.Extension.DepFree.DepFreeHooks",
+      "serviceType": "Duplo.Extension.DepFree.DepFreeService"
+    }
+  ],
+
+  "skills": [
+    { "folder": "duplo.samples.dep-free/0.1.0/skills/provision-dep-free", "isBuiltIn": true }
+  ],
+  "skillMappings": [
+    { "originType": "DepFree", "subType": "dep-free", "skillNames": ["provision-dep-free"], "timeout": { "provision": 300, "deprovision": 120 } }
+  ],
+
+  "frontend": {
+    "remote": {
+      "remoteName": "duploExtensionDepFree",
+      "remoteEntry": "/v1/aiservicedesk/extensions/duplo.samples.dep-free/fe/remoteEntry.json",
+      "exposedModule": "./Extension",
+      "type": "module"
+    },
+    "menus": [
+      {
+        "id": "duplo.samples.dep-free-dep-free",
+        "title": "Dependency Free",
+        "type": "item",
+        "matIcon": "puzzle",
+        "relativeUrl": "extensions/dep-frees",
+        "order": 60
+      }
+    ],
+    "routes": [
+      { "path": "extensions/dep-frees", "resourceType": "DepFree", "subType": "dep-free" }
+    ]
+  }
+}

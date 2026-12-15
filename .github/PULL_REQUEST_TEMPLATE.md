@@ -11,7 +11,7 @@
 - [ ] `./scripts/build-extension.sh` on the affected sample, then deployed it and created one in the UI
 - [ ] `npm ci && npm run build` in the affected `frontend/`
 - [ ] `./stop.sh --wipe && ./run.sh` from a clean slate
-- [ ] Ran `/duplo-extension` and confirmed the guidance still matches reality
+- [ ] Ran `/duplo-agent` and confirmed the guidance still matches reality
 - [ ] Docs only — no runtime behaviour changed
 
 <details>

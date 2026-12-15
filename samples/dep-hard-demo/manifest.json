@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "1.0",
+  "id": "duplo.samples.dep-hard-demo",
+  "name": "Dependency Hard Demo",
+  "version": "0.1.0",
+  "agent": "Infrastructure",
+
+  "sdkVersion": "REPLACED_BY_SKILL_FROM_sdk-version_ENDPOINT",
+  "backend": {
+    "assemblyDir": "duplo.samples.dep-hard-demo/0.1.0/backend",
+    "entryAssembly": "Duplo.Extension.DepHardDemo.dll"
+  },
+
+  "resources": [
+    {
+      "ticketOriginType": "DepHardDemo",
+      "restSegment": "extensions/dep-hard-demos",
+      "subType": "dep-hard-demo",
+      "archetype": "typed",
+      "entityType": "Duplo.Extension.DepHardDemo.DepHardDemo",
+      "specType": "Duplo.Extension.DepHardDemo.DepHardDemoSpec",
+      "resultType": "Duplo.Extension.DepHardDemo.DepHardDemoResult",
+      "hooksType": "Duplo.Extension.DepHardDemo.DepHardDemoHooks",
+      "serviceType": "Duplo.Extension.DepHardDemo.DepHardDemoService"
+    }
+  ],
+
+  "skills": [
+    { "folder": "duplo.samples.dep-hard-demo/0.1.0/skills/provision-dep-hard-demo", "isBuiltIn": true }
+  ],
+  "skillMappings": [
+    { "originType": "DepHardDemo", "subType": "dep-hard-demo", "skillNames": ["provision-dep-hard-demo"], "timeout": { "provision": 300, "deprovision": 120 } }
+  ],
+
+  "frontend": {
+    "remote": {
+      "remoteName": "duploExtensionDepHardDemo",
+      "remoteEntry": "/v1/aiservicedesk/extensions/duplo.samples.dep-hard-demo/fe/remoteEntry.json",
+      "exposedModule": "./Extension",
+      "type": "module"
+    },
+    "menus": [
+      {
+        "id": "duplo.samples.dep-hard-demo-dep-hard-demo",
+        "title": "Dependency Hard Demo",
+        "type": "item",
+        "matIcon": "puzzle",
+        "relativeUrl": "extensions/dep-hard-demos",
+        "order": 60
+      }
+    ],
+    "routes": [
+      { "path": "extensions/dep-hard-demos", "resourceType": "DepHardDemo", "subType": "dep-hard-demo" }
+    ]
+  }
+}

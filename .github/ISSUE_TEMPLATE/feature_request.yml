@@ -8,7 +8,7 @@ body:
         This is for the **framework** — `run.sh`, `scripts/`, `docker-compose.yml`, `nginx/`,
         `samples/`, `.claude/`, the workflows, and the docs.
 
-        Extensions you build are not framework. They live in your own copy of this repo under
+        Agents you build are not framework. They live in your own copy of this repo under
         `extensions/`, and they don't belong upstream — see
         [CONTRIBUTING.md](https://github.com/duplocloud/devkit/blob/main/CONTRIBUTING.md).
 
@@ -42,7 +42,7 @@ body:
         - scripts/ — build, deploy, register, upgrade, init
         - docker-compose.yml or nginx/ — the local stack
         - samples/
-        - .claude/ — the /duplo-extension skill or its reference docs
+        - .claude/ — the /duplo-agent skill or its reference docs
         - .github/workflows/ — CI
         - Documentation
         - Something else, or not sure

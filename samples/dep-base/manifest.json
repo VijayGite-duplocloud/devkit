@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "1.0",
+  "id": "duplo.samples.dep-base",
+  "name": "Dependency Base",
+  "version": "0.1.0",
+  "agent": "Infrastructure",
+
+  "sdkVersion": "REPLACED_BY_SKILL_FROM_sdk-version_ENDPOINT",
+  "backend": {
+    "assemblyDir": "duplo.samples.dep-base/0.1.0/backend",
+    "entryAssembly": "Duplo.Extension.DepBase.dll"
+  },
+
+  "resources": [
+    {
+      "ticketOriginType": "DepBase",
+      "restSegment": "extensions/dep-bases",
+      "subType": "dep-base",
+      "archetype": "typed",
+      "entityType": "Duplo.Extension.DepBase.DepBase",
+      "specType": "Duplo.Extension.DepBase.DepBaseSpec",
+      "resultType": "Duplo.Extension.DepBase.DepBaseResult",
+      "hooksType": "Duplo.Extension.DepBase.DepBaseHooks",
+      "serviceType": "Duplo.Extension.DepBase.DepBaseService"
+    }
+  ],
+
+  "skills": [
+    { "folder": "duplo.samples.dep-base/0.1.0/skills/provision-dep-base", "isBuiltIn": true }
+  ],
+  "skillMappings": [
+    { "originType": "DepBase", "subType": "dep-base", "skillNames": ["provision-dep-base"], "timeout": { "provision": 300, "deprovision": 120 } }
+  ],
+
+  "frontend": {
+    "remote": {
+      "remoteName": "duploExtensionDepBase",
+      "remoteEntry": "/v1/aiservicedesk/extensions/duplo.samples.dep-base/fe/remoteEntry.json",
+      "exposedModule": "./Extension",
+      "type": "module"
+    },
+    "menus": [
+      {
+        "id": "duplo.samples.dep-base-dep-base",
+        "title": "Dependency Base",
+        "type": "item",
+        "matIcon": "puzzle",
+        "relativeUrl": "extensions/dep-bases",
+        "order": 60
+      }
+    ],
+    "routes": [
+      { "path": "extensions/dep-bases", "resourceType": "DepBase", "subType": "dep-base" }
+    ]
+  }
+}

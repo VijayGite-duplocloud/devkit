@@ -113,7 +113,7 @@ builder_probe_runtime() {
   # the server, so it proves exactly as much, and it is ~25x cheaper (measured 0.042s vs 1.074s).
   # builder_dispatch evaluates all four probes as *arguments* to builder_mode, so bash runs this one
   # even when --native has already decided the answer — and build-all.sh --native pays it once per
-  # extension. Podman is daemonless, but it implements the same query (reporting its own version as
+  # agent. Podman is daemonless, but it implements the same query (reporting its own version as
   # the server), so one probe covers every supported runtime.
   #
   # `{{json .Server}}` and NOT `{{.Server.Version}}`: the server struct is not the same shape across
@@ -246,11 +246,11 @@ builder_keep_local_copy() { # builder_keep_local_copy <pull-error-text>
 }
 
 # The toolchain image a build uses when neither BUILDER_IMAGE nor BUILDER_TAG is set, pinned by digest so two
-# builds of one extension version compile with the same toolchain. `:latest` moves on every toolchain publish,
+# builds of one agent version compile with the same toolchain. `:latest` moves on every toolchain publish,
 # which would let two builds of one version differ. The digest is the multi-arch index, so it resolves on amd64
 # and arm64 alike. .github/workflows/builder-image.yml prints the new digest after each publish. Moving this pin
-# (and docker-compose.yml's matching default) is a reviewed change, since it changes what every extension builds with.
-_BUILDER_PINNED_IMAGE="quay.io/duplocloud/duplo-extension-builder@sha256:8185e6a74379ae99e145f55608b3bc17e3037e95e64a612a226fe0eb15c0dbcd"
+# (and docker-compose.yml's matching default) is a reviewed change, since it changes what every agent builds with.
+_BUILDER_PINNED_IMAGE="quay.io/duplocloud/duplo-extension-builder@sha256:b38ad019ca9dfdbd314afbd296f48d8ea00f4c6a606aaa2da824a7ddd7f5a74e"
 
 builder_resolve_image() {
   # The raw value is kept for the error message: BUILDER_PULL may have come from .env rather than the
@@ -407,15 +407,35 @@ builder_resolve_license() {
   export ARMDOT_LICENSE_FILE_PATH="$p"
 }
 
+# builder_resolve_armdot_dir: with a license set, make DUPLO_ARMDOT_DIR absolute and refuse anything but a directory
+# holding the four ArmDot build files, which live under armdot/ in duplocloud-internal/.github rather than here.
+# Exported back for the same reason as the license path. Without a license the variable is left alone and unused.
+builder_resolve_armdot_dir() {
+  [ -n "${ARMDOT_LICENSE_FILE_PATH:-}" ] || return 0
+  local d="${DUPLO_ARMDOT_DIR:-}" f
+  if [ -z "$d" ]; then
+    echo "ERROR: ARMDOT_LICENSE_FILE_PATH is set, so DUPLO_ARMDOT_DIR must name a directory holding the ArmDot build files" >&2
+    echo "       (a checkout of armdot/ from duplocloud-internal/.github). DuploCloud's release action sets it." >&2
+    return 1
+  fi
+  case "$d" in /*) ;; *) d="$PWD/$d" ;; esac
+  for f in ArmDot.Obfuscation.props ArmDot.Obfuscation.targets ArmDotObfuscationAssemblyInfo.cs Directory.Build.targets.template; do
+    [ -f "$d/$f" ] || { echo "ERROR: DUPLO_ARMDOT_DIR is missing $f: $DUPLO_ARMDOT_DIR" >&2; return 1; }
+  done
+  export DUPLO_ARMDOT_DIR="$d"
+}
+
 builder_run_direct() {
   local script="$1"; shift
 
-  # The ArmDot license file, already absolute and checked by builder_resolve_license. Checked again here because
-  # tests and other callers may enter this function directly.
-  local armdot_license=""
+  # The ArmDot license file, already absolute and checked by builder_resolve_license, and the directory of ArmDot
+  # build files that goes with it. Checked again here because tests and other callers may enter this function directly.
+  local armdot_license="" armdot_dir=""
   if [ -n "${ARMDOT_LICENSE_FILE_PATH:-}" ]; then
     builder_resolve_license || return 1
+    builder_resolve_armdot_dir || return 1
     armdot_license="$ARMDOT_LICENSE_FILE_PATH"
+    armdot_dir="$DUPLO_ARMDOT_DIR"
   fi
 
   # Seeded non-empty on purpose: macOS ships bash 3.2, where expanding an EMPTY array under `set -u`
@@ -428,9 +448,11 @@ builder_run_direct() {
   args+=(-v "duplo_devkit_nuget_$DUPLO_UID:/cache/nuget")
   args+=(-v "duplo_devkit_npm_$DUPLO_UID:/cache/npm")
 
-  # The license mounts read-only at a fixed in-container path, mirroring the compose volume entry.
+  # The license and the ArmDot build files mount read-only at fixed in-container paths, mirroring the compose volume
+  # entries.
   if [ -n "$armdot_license" ]; then
     args+=(-v "$armdot_license:/run/armdot/license.key:ro")
+    args+=(-v "$armdot_dir:/run/armdot/config:ro")
   fi
 
   # extra_hosts: the route to a studio that is not on this compose network.
@@ -460,7 +482,9 @@ builder_run_direct() {
   args+=(-e "DUPLO_ADMIN_TOKEN=${DUPLO_ADMIN_TOKEN:-}")
   if [ -n "$armdot_license" ]; then
     args+=(-e "ARMDOT_LICENSE_FILE_PATH=/run/armdot/license.key")
+    args+=(-e "DUPLO_ARMDOT_DIR=/run/armdot/config")
   fi
+  args+=(-e "DUPLO_SDK_VERSIONS=${DUPLO_SDK_VERSIONS:-}")
 
   exec "$RUNTIME" "${args[@]}" "$BUILDER_IMAGE" "$script" "$@"
 }
@@ -483,6 +507,10 @@ builder_dispatch() {
     ARMDOT_LICENSE_FILE_PATH="$(builder_clean_value "$(_envv ARMDOT_LICENSE_FILE_PATH)")"
   fi
   builder_resolve_license || exit 1
+  if [ -z "${DUPLO_ARMDOT_DIR:-}" ]; then
+    DUPLO_ARMDOT_DIR="$(builder_clean_value "$(_envv DUPLO_ARMDOT_DIR)")"
+  fi
+  builder_resolve_armdot_dir || exit 1
 
   # Precedence: --native (which sets the variable) → the environment → .env → default containerized.
   # Reading .env matters because that is the only per-repo, per-user place to say "this laptop has the
@@ -514,7 +542,7 @@ builder_dispatch() {
     error:toolchain)
       echo "ERROR: missing build tool(s): $(builder_missing_tools)" >&2
       echo "       This is running inside a container with no reachable runtime, so the build cannot be" >&2
-      echo "       delegated. Use an image that ships the toolchain (.NET SDK 8 + Node 22), e.g." >&2
+      echo "       delegated. Use an image that ships the toolchain (.NET SDK 10 + Node 22), e.g." >&2
       echo "       build/Dockerfile.builder in this repo." >&2
       exit 1 ;;
     error:runtime)
@@ -535,7 +563,7 @@ builder_dispatch() {
   # Only /work (this checkout) is mounted, so a path that resolves outside it does not exist in the
   # container and the build dies with a confusing "No manifest.json in /Users/you/elsewhere". Say the
   # real thing here. Checked only on the container path — natively those paths work fine, and the
-  # arguments are the caller's extension directory, never the script path, which is ours.
+  # arguments are the caller's agent directory, never the script path, which is ours.
   local a
   for a in "$@"; do
     case "$a" in

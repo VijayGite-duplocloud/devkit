@@ -22,7 +22,7 @@ conversation with **sales@duplocloud.net**, not an issue here.
   [CLI reference](docs/cli-reference.md), and taking framework updates in
   [upgrading](docs/upgrading.md).
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** covers how to verify a change you've made to the framework.
-- **The `/duplo-extension` skill and the reference docs under `.claude/`** answer most "how do I
+- **The `/duplo-agent` skill and the reference docs under `.claude/`** answer most "how do I
   build X" questions — they are the same material the authoring agent reads.
 - **The samples under `samples/`** are worked examples. If you're stuck on a pattern, one of them
   probably does it.
@@ -32,9 +32,9 @@ conversation with **sales@duplocloud.net**, not an issue here.
 | Situation | Where it goes |
 | --- | --- |
 | A security vulnerability in the dev kit | **Email `ai-reporting@duplocloud.net`.** Don't open an issue — see [SECURITY.md](SECURITY.md). |
-| Production use, or licensing beyond local development | **sales@duplocloud.net** — the `quay.io/duplocloud/*` images are licensed for local development only ([TERMS.md](TERMS.md)). |
+| Pro or Enterprise licensing, or limits beyond the Starter Tier | **sales@duplocloud.net**. The `quay.io/duplocloud/*` images are licensed under [TERMS.md](TERMS.md). |
 | A bug in the DuploCloud platform itself, or in the published images | Your normal DuploCloud support channel. Those images are built from the product, not from this repo. |
-| A bug in an extension *you* wrote | Yours to debug. `./logs.sh` tails every service, and the samples show the working shape. |
+| A bug in an agent *you* wrote | Yours to debug. `./logs.sh` tails every service, and the samples show the working shape. |
 | Third-party advisories in the sample frontends | Known. The samples pin Angular-era dependency trees on purpose and are tracked separately. |
 
 ## Filing an issue that gets answered

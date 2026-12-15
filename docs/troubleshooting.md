@@ -14,7 +14,7 @@ breaks — licensing, data, platform support — see [faq.md](faq.md).
 - [Licensing](#licensing)
 - [LLM provider](#llm-provider)
 - [Providers: AWS and Kubernetes](#providers-aws-and-kubernetes)
-- [Extensions](#extensions)
+- [Agents](#agents)
 - [State and reset](#state-and-reset)
 - [Getting help](#getting-help)
 
@@ -61,7 +61,7 @@ duplo-ui: Bind for 0.0.0.0:4210 failed: port is already allocated
 
 **Why** — the dev kit's ports are mostly offset from the platform's standard ports so both can run at once,
 but a port can still be taken by something else on your machine. The defaults are `STUDIO_PORT=60031`,
-`UI_PORT=4210`, `AGENT_PORT=8010`, `MONGO_PORT=27018`, `XTERM_PORT=6061`, `QDRANT_PORT=6333`.
+`UI_PORT=4210`, `MONGO_PORT=27018`, `XTERM_PORT=6061`, `QDRANT_PORT=6333`.
 
 `QDRANT_PORT` is the exception to the offset: 6333 is Qdrant's own default, so a Qdrant you already run
 locally will hold it. `compose up -d` is not guarded against this — one clashing port aborts the
@@ -94,7 +94,7 @@ a `compose` command *by hand* under podman, and the errors do not say what is ac
 | `missing services [builder]` | podman-compose does not implicitly enable a service's `profiles` the way `docker compose run` does, and `builder` sits behind the `tools` profile. `COMPOSE_PROFILES=tools` does **not** help — podman-compose ignores that variable. | Name it: `podman compose --profile tools run --rm --no-deps builder …` |
 | `invalid reference format` on an image ending in `}` | podman-compose 1.5 stops at the first `}` of a nested `${A:-${B}}` and appends the rest literally. | Already removed from `docker-compose.yml`; don't reintroduce nesting — `tests/test-runtime.sh` checks for it. |
 | `compose ps` exits 2 with a usage dump | podman-compose's `ps` has no `--services` or `--status`; its whole grammar is `-q` and `--format`. | The scripts use `runtime_compose_running_services` (in `scripts/_runtime.sh`), which falls back to filtering on the `com.docker.compose.*` labels that both implementations set. |
-| An extension bundle in `dist/` is owned by uid 101000 and you cannot delete it | Rootless podman maps *your* uid to container uid 0, so passing a real `--user 1000` lands on an unwritable subuid. | The build scripts pass `0:0` under rootless podman automatically. For an already-broken directory: `podman unshare rm -rf dist`. |
+| An agent bundle in `dist/` is owned by uid 101000 and you cannot delete it | Rootless podman maps *your* uid to container uid 0, so passing a real `--user 1000` lands on an unwritable subuid. | The build scripts pass `0:0` under rootless podman automatically. For an already-broken directory: `podman unshare rm -rf dist`. |
 | `rootless netns: kill network process: permission denied` on container teardown | A podman rootless cleanup quirk. Cosmetic — it is printed after the container has already exited, and the exit status is still propagated correctly. | Ignore it. |
 
 `host.docker.internal` works under podman: the `extra_hosts: host-gateway` entry in `docker-compose.yml`
@@ -102,18 +102,24 @@ maps it, and podman additionally provides `host.containers.internal` for the sam
 
 ### `./run.sh` hangs on "Waiting for studio" (Apple Silicon)
 
-> `run.sh` now catches this before it happens — `runtime_rosetta_check` in `scripts/_runtime.sh` stops
-> the run with the fix below rather than letting it hang. You should only reach this entry if the check
-> could not reach the machine to judge it (it stays silent rather than guessing), or if you are on a
-> version of the kit that predates it. The diagnosis and fix are the same either way.
+> `run.sh` catches this before it happens — `runtime_rosetta_check` in `scripts/_runtime.sh` stops the
+> run with the fix below. You should only reach this entry if the check could not reach the machine to
+> judge it (it stays silent rather than guessing), or on a version of the kit that predates it.
 
-**Symptom** — minutes of dots, then a failure that blames the wrong thing:
+**Symptom** — minutes of dots, then the wait gives up and prints the studio container's state and the end
+of its log:
 
 ```
-==> Waiting for studio at http://localhost:60031 ...........................
-==> Minting permanent admin API token…
-Login failed for you@example.com — check the admin email/password (./run.sh --reset to re-enter).
+==> Waiting for studio at http://localhost:60031 ........................... timed out.
+The studio did not answer http://localhost:60031/healthz within 283 seconds.
+    duplo-ai-studio container: running, exit code 0
+    Last 30 lines of its log:
+      ...
 ```
+
+If the container dies outright (or keeps crashing and being restarted), `run.sh` stops as soon as it sees
+that, with the exit code. Exit 134 or 139 is usually an amd64 image running emulated on Apple Silicon.
+Older kits instead went on to a `Login failed` message that blamed the password.
 
 The studio container looks healthy — `podman ps` reports `Up`. Its log does not:
 
@@ -122,157 +128,39 @@ at Program.<Main>$(String[] args) in /src/Duplo.ai.studio/Program.cs:line 255
 qemu: uncaught target signal 6 (Aborted) - core dumped
 ```
 
-**Why** — feature-branch studio images are built amd64-only (`platform: ${STUDIO_PLATFORM:-linux/amd64}`
-in `docker-compose.yml`), so on Apple Silicon the studio runs emulated. There are two emulators and only
-one of them works:
+**Why** — `STUDIO_PLATFORM` is pinning the studio image to amd64 on an arm64 host, so it runs under QEMU
+user-mode emulation, which cannot run .NET's JIT/reflection. The process takes `SIGABRT` while
+`MapControllers()` walks controller attributes at startup. The crash does not take PID 1 down promptly,
+so the container stays `Up`, `/healthz` never answers, and the wait loop burns ~4.5 minutes before
+timing out with the container's state and log tail.
 
-- **Rosetta** — used when the podman VM has the Rosetta share attached. Runs .NET correctly.
-- **QEMU user-mode** — the fallback. Cannot run .NET's JIT/reflection; the process takes `SIGABRT` while
-  `MapControllers()` walks controller attributes at startup.
-
-**First check the provider — under libkrun none of the rest of this applies.** podman 6 defaults to the
-`libkrun` provider on Apple Silicon, and libkrun has **no Rosetta support at all**: upstream's
-`LibKrunStubber.GetRosetta` returns false unconditionally, so `rosetta = true` is read and discarded
-without a warning anywhere. The symptom is identical to a missing key — no `rosetta` binfmt handler, QEMU,
-a studio that aborts — but every fix aimed at the config or at restarting the machine is wasted, because
-the config was never the problem:
+**Fix — remove the pin.** Studio releases publish arm64 alongside amd64, so an unset `STUDIO_PLATFORM`
+pulls the native image and there is nothing to emulate:
 
 ```bash
-podman machine list --format '{{.Name}} {{.VMType}}'   # want applehv; libkrun can never have Rosetta
+grep -n '^STUDIO_PLATFORM=' .env     # if this prints anything, that is the problem
+sed -i '' '/^STUDIO_PLATFORM=/d' .env
+./run.sh
 ```
 
-Unlike the rosetta key, **the provider is fixed at `podman machine init`**. Switching to applehv means
-recreating the VM, which destroys its images and volumes:
+`./run.sh` removes a stale `STUDIO_PLATFORM=linux/amd64` for you on its next run, but only when it can
+see you never changed it yourself (`.env.defaults` has to agree). A value you set by hand is always left
+alone — so if you pinned it deliberately, the line above is the deliberate way to unpin it.
+
+**If the tag really is amd64-only** — a private or mirrored registry that carries one arch — then
+unsetting changes nothing and you do need Rosetta. Check what your tag actually publishes:
 
 ```bash
-podman machine stop && podman machine rm -f
-podman machine init --provider applehv --cpus 4 -m 8192 --disk-size 100
-podman machine start
+podman manifest inspect "quay.io/duplocloud/backend:$(grep '^STUDIO_TAG=' .env | cut -d= -f2)" \
+  | grep architecture
 ```
 
-Podman Desktop muddies this further: it has a known bug ([#16341](https://github.com/podman-desktop/podman-desktop/issues/16341))
-where it reports Rosetta as enabled on libkrun machines that cannot have it.
+With no `arm64` in that list, either use Docker Desktop (it ships Rosetta itself, with nothing to
+configure) or give the podman machine an `applehv` provider with Rosetta enabled — `applehv` is the only
+provider that supports it, and the provider is fixed when the machine is created, so switching means
+recreating the VM.
 
-**On applehv, Rosetta is opt-in, and podman does not enable it for you.** Unless
-`~/.config/containers/containers.conf` sets `[machine] rosetta = true`, the VM is started with no Rosetta
-share and every amd64 binary falls through to QEMU. The key is read on every `podman machine start`, not
-only at `init`. Measured on an **applehv** machine, podman 6.1.2, reading `AppleHypervisor.Vfkit.Rosetta`
-from the machine's JSON (these numbers do not describe libkrun, which is false in every row):
-
-| `containers.conf` | resulting `Vfkit.Rosetta` |
-| --- | --- |
-| `[machine] rosetta = true` | `true` |
-| *file absent* | `false` |
-| `[machine] rosetta = false` | `false` |
-
-An absent file behaves exactly like an explicit `false`. Do not assume the default is on.
-
-Nothing tells you it is off, because it then fails **silently** twice over:
-
-1. Inside the VM, `rosetta-activation.service` runs `mount -t virtiofs rosetta /var/mnt`, fails with
-   `wrong fs type, bad option, bad superblock on rosetta`, and **exits 0 anyway**. `systemctl status`
-   reports the unit as `status=0/SUCCESS`.
-2. The studio container stays `Up` after the .NET process aborts — the crash does not take PID 1 down
-   promptly — so `podman ps` shows nothing wrong.
-
-A second possible cause, **not observed here and not verified** — recorded because the strings are present
-in the `vfkit` binary and it would produce identical symptoms even with the config set correctly: vfkit
-degrades on its own with `Rosetta installation failed. Continuing without Rosetta.` and still exits 0,
-which would happen if Rosetta were not registered on the host when the machine starts and vfkit probes
-for it. The diagnosis below catches it either way; step 1 of the fix rules it out.
-
-With the studio dead, `/healthz` never answers and the 90 × 3s poll in `run.sh` spins for ~4.5 minutes
-before falling through to a login failure that has nothing to do with your password.
-
-> **Do not trust the top-level `Rosetta` field** in `~/.config/containers/podman/machine/applehv/podman-machine-default.json`.
-> It is not the field that decides, and it is routinely the *opposite* of the effective value. The one
-> that matters is `AppleHypervisor.Vfkit.Rosetta`, which is what `podman machine inspect` reports.
-
-**Diagnose** — the decisive check is the binfmt handler list inside the VM:
-
-```bash
-podman machine ssh 'ls /proc/sys/fs/binfmt_misc/'
-```
-
-| You see | Meaning |
-| --- | --- |
-| `rosetta` present | Rosetta is live. This is not your problem — look elsewhere. |
-| `qemu-x86_64` present, no `rosetta` | Broken. amd64 runs under QEMU and .NET will abort. |
-
-Corroborate:
-
-```bash
-podman machine list --format '{{.VMType}}'            # libkrun means Rosetta is impossible, not absent
-podman machine inspect --format '{{.Rosetta}}'        # false when broken
-podman machine ssh 'mount | grep -i rosetta'          # no output when broken
-podman machine ssh 'systemctl status rosetta-activation.service --no-pager -l'
-                                                      # "wrong fs type" despite status=0/SUCCESS
-```
-
-**Fix** — add the config, then restart the machine. **The machine does not need to be recreated.** podman
-reads `[machine] rosetta` at every `podman machine start`, not only at `init`, so a stop/start picks it up
-and nothing is destroyed.
-
-1. Confirm Rosetta on the host first — the VM share cannot be created if the host has no Rosetta:
-
-```bash
-arch -x86_64 /usr/bin/true && echo "Rosetta OK" || softwareupdate --install-rosetta --agree-to-license
-```
-
-If you just installed it, re-run the `arch -x86_64` check and see it succeed before going on.
-
-2. Opt in to Rosetta. **This is mandatory, not a nicety** — see the table above.
-
-   **Only if `~/.config/containers/containers.conf` does not exist yet:**
-
-```bash
-mkdir -p ~/.config/containers
-printf '[machine]\nrosetta = true\n' > ~/.config/containers/containers.conf
-```
-
-   > ⚠️ **If the file already exists, edit it — do not append.** Add `rosetta = true` under its
-   > existing `[machine]` section, or add a `[machine]` section if it has none. Appending a second
-   > `[machine]` table is a TOML duplicate-key error and podman then refuses to run **at all**:
-   >
-   > ```
-   > Failed to obtain podman configuration: parsing containers.conf:
-   > toml: line 11: Key 'machine' has already been defined.
-   > ```
-   >
-   > That is a worse state than the missing Rosetta you started with. `run.sh`'s preflight reads your
-   > actual config and prints the right instruction for whichever case you are in.
-
-   Keep the file — it is read on every start, so deleting it silently loses Rosetta at the next one.
-
-3. Restart the machine. No `rm`, no `init`, no re-pull — images and volumes are untouched:
-
-```bash
-podman machine stop
-podman machine start
-```
-
-> Verified by toggling one machine twice: with the file absent a stop/start yields `Vfkit.Rosetta: false`
-> and a `qemu-x86_64` binfmt handler; with the file present the same machine yields `true` and a `rosetta`
-> handler. The machine's `Created` timestamp is unchanged throughout, so no re-creation is involved.
->
-> Only recreate the machine if you need to change its **sizing** — and then pass your sizing back
-> explicitly, because the `init` default is 2048 MiB and `runtime_machine_check` rejects anything under
-> 6144: `podman machine init --cpus 4 -m 8192 --disk-size 100`.
-
-**Confirm** — run this gate *before* `./run.sh`, so a failure costs seconds rather than a confusing hang:
-
-```bash
-podman machine inspect --format '{{.Rosetta}}'                    # true
-podman machine ssh 'ls /proc/sys/fs/binfmt_misc/' | grep rosetta  # rosetta
-podman machine ssh 'mount | grep -i rosetta'                      # rosetta on /var/mnt type virtiofs
-podman run --rm --platform linux/amd64 docker.io/library/alpine:3 uname -m   # x86_64
-```
-
-The first three must pass, and `qemu-x86_64` should now be **absent** from the binfmt list — Rosetta
-replaces it. The fourth is a liveness check only: a trivial amd64 binary runs under QEMU too, so `x86_64`
-there confirms amd64 executes but does **not** prove Rosetta is the thing executing it. The binfmt list is
-the discriminating check.
-Then start the stack and verify the studio is alive rather than merely `Up`:
+**Confirm the fix:**
 
 ```bash
 ./run.sh
@@ -280,23 +168,7 @@ curl -fsS http://localhost:60031/healthz && echo " studio is answering"
 podman logs devkit-duplo-ai-studio-1 2>&1 | grep -c 'uncaught target signal'   # must be 0
 ```
 
-**Avoiding it entirely** — if an arm64 studio image exists for your tag, use it and skip emulation.
-Observed so far: `branch-*` tags are published amd64-only, while `dev-*` tags are multi-arch. Never assume
-either way — check:
-
-```bash
-podman manifest inspect "quay.io/duplocloud/backend:$(grep '^STUDIO_TAG=' .env | cut -d= -f2)" \
-  | grep architecture
-```
-
-If an `arm64` variant is listed, set `STUDIO_PLATFORM=linux/arm64` in `.env` and re-run `./run.sh`.
-
-**Or use Docker instead** — Docker Desktop on Apple Silicon provides Rosetta itself, with no
-`containers.conf` and no machine configuration. The same amd64 studio image that aborts under podman's
-QEMU starts normally under Docker: `uname -m` reports `x86_64` and the log carries zero
-`uncaught target signal` entries. This whole entry is podman-specific.
-
-> **If you have both installed, check which one you are actually using.** `runtime_detect` in
+> **If you have both runtimes installed, check which one you are actually using.** `runtime_detect` in
 > `scripts/_runtime.sh` walks `docker podman` and takes the first on `PATH` — presence only, with no
 > daemon check — so installing Docker silently takes precedence over podman. A podman machine can be up
 > and correctly configured while `./run.sh` uses Docker. Pin it deliberately:
@@ -530,7 +402,7 @@ the **Select Scopes** dropdown on **HelpDesk** → **Add Ticket**, and **Create 
 that dialog has a **Skip** button — take Skip, and you are left with a scope that exists, looks
 correct on every listing, and cannot be selected anywhere.
 
-**Fix** — re-open the scope and attach it to **extension-dev** from the same dialog. The sidebar's
+**Fix** — re-open the scope and attach it to **agent-dev** from the same dialog. The sidebar's
 **Scopes** page lists what the current workspace can already use, so a scope missing from that list is
 one that was never attached.
 
@@ -546,22 +418,22 @@ hit — with the verbatim error string.
 
 ---
 
-## Extensions
+## Agents
 
-### The extension build cannot reach the host SDK
+### The agent build cannot reach the host SDK
 
 **Symptom** — `./scripts/build-extension.sh` fails early:
 
 ```
 ERROR: could not read the host SDK version from http://localhost:60031/v1/aiservicedesk/extensions/sdk-version
        Response (first 300 chars):
-       Check DUPLO_HOST is the AI Helpdesk studio base URL (serving /v1/aiservicedesk), is reachable
+       Check DUPLO_HOST is the DuploCloud AI studio base URL (serving /v1/aiservicedesk), is reachable
        from CI, uses https, and has no trailing path.
        These endpoints require a token (they are no longer anonymous): a 401 here means DUPLO_TOKEN /
        DUPLO_ADMIN_TOKEN is missing or expired.
 ```
 
-**Why** — extensions compile against the SDK published by the *running* platform, so the studio has to be
+**Why** — agents compile against the SDK published by the *running* platform, so the studio has to be
 up and reachable at the resolved base URL before a build can start. With `DUPLO_TARGET=local` that URL is
 `http://localhost:$STUDIO_PORT`; with `remote` it is `DUPLO_HOST`.
 
@@ -628,9 +500,9 @@ error or `000` is the real failure. Do not read the 401 as the problem.
 stack share a compose project. The builder image is cached per runtime, so the first build after switching
 pays a one-time pull.
 
-### The extension's page never loads in the portal
+### The agent's page never loads in the portal
 
-The portal loads extension remotes with Native Federation and reads a `remoteEntry.json`. Check, in
+The portal loads agent remotes with Native Federation and reads a `remoteEntry.json`. Check, in
 order:
 
 1. `manifest.json`'s `frontend.remote.remoteEntry` ends in `remoteEntry.json` — not the Webpack-era
@@ -638,7 +510,7 @@ order:
 2. `frontend/dist/remoteEntry.json` exists after `npm run build`. If you see `frontend/dist/browser/`
    instead, `angular.json`'s `outputPath` is missing `"browser": ""`.
 3. `manifest.json`'s `frontend.remote.remoteName` equals the `name` in `frontend/dist/remoteEntry.json`.
-4. No other installed extension uses the same `remoteName` — duplicates alias to whichever loaded first.
+4. No other installed agent uses the same `remoteName` — duplicates alias to whichever loaded first.
 
 All four are checked at once by:
 
@@ -652,18 +524,18 @@ A package with `forRoot()` providers or DI tokens is being bundled privately by 
 shared with the host. Check your `frontend/federation.config.js` `shared` block against the host's
 `duplo-ui/portal/federation.shared.js`: agreement is per entry — every package you share must use the
 host's version — but your list stays a **subset** of the host's, never a copy (the host also shares
-packages your extension doesn't depend on, e.g. `yaml`, and `lookupVersion()` throws if you copy those in).
+packages your agent doesn't depend on, e.g. `yaml`, and `lookupVersion()` throws if you copy those in).
 
-There is no standalone dev server. Extension frontends are remotes loaded into the portal, so use the
+There is no standalone dev server. Agent frontends are remotes loaded into the portal, so use the
 build and hot-load loop. The installer service loads each build in `extensions/<name>/dist/` by itself:
 
 ```bash
 ./scripts/build-extension.sh  extensions/<name>
 ```
 
-On a remote target or a stack without the installer, load it with `./scripts/deploy-extension.sh extensions/<name>/dist/extension.zip`.
+On a remote target or a stack without the installer, load it with `./scripts/deploy-extension.sh extensions/<name>/dist/agent.zip`.
 
-See [Build your first extension](getting-started/build-your-first-extension.md).
+See [Build your first agent](getting-started/build-your-first-extension.md).
 
 ### A build in extensions/ never loads
 
@@ -695,24 +567,24 @@ A build with no line of its own never reached the installer's decision, and the 
 |---|---|
 | `already` for a build you changed | A load the installer did not make holds this id at this version, such as `deploy-extension.sh` with the installer stopped. Bump `manifest.version`, or run `./scripts/remove-extension.sh <id>` and build again. |
 | `skipped` `held-after-failure` | This exact build failed its install or its check, and the detail says how. Fix it and rebuild. Any change to the zip releases the hold. |
-| `skipped` `disabled-by-admin` | The extension is disabled in the UI. Enable it there. |
+| `skipped` `disabled-by-admin` | The agent is disabled in the UI. Enable it there. |
 | `skipped` `excluded-by-customer-file` | Its id is in `EXTENSIONS_EXCLUDE` in `.env`. Remove it there, or let `deploy-extension.sh` load the build itself. |
-| `skipped` `install-not-requested` | The build was in `dist/` before the installer started, is the one installed before you removed the extension, or is older than the installed version, which the detail then names. Rebuild it, or let `deploy-extension.sh` load it. |
+| `skipped` `install-not-requested` | The build was in `dist/` before the installer started, is the one installed before you removed the agent, or is older than the installed version, which the detail then names. Rebuild it, or let `deploy-extension.sh` load it. |
 | `skipped` `no-build-for-host-sdk` | The build targets an SDK the running studio does not host, and the detail names both. Rebuild against the running studio. |
 | `error` `bundle-manifest-invalid` or `load-bundle-failed` | The zip's manifest, or the studio's load, refused the build. The detail carries the message. |
 
-The README's [Installing an extension](../README.md#installing-an-extension) covers which builds the installer leaves alone.
+The README's [Installing an agent](../README.md#installing-an-agent) covers which builds the installer leaves alone.
 
 ### More entries belong here
 
 Per-language build failures, a deploy that succeeds without the resource type appearing, provisioning
-tickets that fire but fail, extensions gone after `stop.sh --wipe`, and a required scope that is not
+tickets that fire but fail, agents gone after `stop.sh --wipe`, and a required scope that is not
 configured.
 
 Two failures the scripts already explain well when they happen:
 
 - **Naming validation** — `build-extension.sh` prints a `✗` line per violation, then
-  `ERROR: extension naming validation failed — fix the ✗ items above (reference/00-naming.md).`
+  `ERROR: agent naming validation failed — fix the ✗ items above (reference/00-naming.md).`
   REST segments must start with `extensions/`, Mongo collections must be prefixed `extension_`, and
   template `Hello`/`hw-` identifiers must be renamed.
 - **No credentials resolved** — `No token resolved — set DUPLO_ADMIN_TOKEN (local) or DUPLO_TOKEN (remote)
@@ -746,7 +618,7 @@ from `.env.example` after the database was already created — the database keep
 ./run.sh --reset
 ```
 
-> `--reset` destroys the database, every loaded extension, and the file store, and blanks your configured
+> `--reset` destroys the database, every loaded agent, and the file store, and blanks your configured
 > `.env` values. Reach for it only when you do not need the current state.
 
 **Confirm** — `run.sh` reaches:
