@@ -39,6 +39,29 @@ OUT="$(env -u DUPLO_TARGET -u DUPLO_HOST -u DUPLO_TOKEN -u DUPLO_BASE PATH="$TMP
   ./scripts/register-agent.sh 2>&1)"; RC=$?
 if [ "$RC" -ne 0 ] && grep -q "resolves to 'remote'" <<<"$OUT" && [ ! -e "$TMP/curl.log" ]; then ok; else bad "rc=$RC"; fi
 
+for s in agent persona llm qdrant; do
+  for have in DUPLO_HOST=https://remote.example DUPLO_TOKEN=fixture; do
+    miss="DUPLO_HOST"; [ "${have%%=*}" = DUPLO_HOST ] && miss="DUPLO_TOKEN"
+    t "register-$s.sh with a remote target and no $miss reports local-only, not $miss"
+    rm -f "$TMP/curl.log"
+    OUT="$(env -u DUPLO_BASE -u DUPLO_ADMIN_TOKEN -u DUPLO_HOST -u DUPLO_TOKEN PATH="$TMP/bin:$PATH" \
+      DUPLO_ENV_FILE=/dev/null DUPLO_TARGET=remote "$have" CLAUDE_MODEL=m "./scripts/register-$s.sh" 2>&1)"; RC=$?
+    if [ "$RC" -ne 0 ] && grep -q 'local dev-kit stack only' <<<"$OUT" && ! grep -q 'is unset' <<<"$OUT" \
+      && [ ! -e "$TMP/curl.log" ]; then ok
+    else bad "rc=$RC out=$(head -1 <<<"$OUT")"; fi
+  done
+done
+
+touch "$TMP/agent.zip"   # deploy-extension.sh checks its zip exists before it sources _target.sh
+for s in build-extension deploy-extension remove-extension install-extensions; do
+  t "$s.sh with a remote target and no DUPLO_HOST still reports the missing host"
+  OUT="$(env -u DUPLO_BASE -u DUPLO_HOST PATH="$TMP/bin:$PATH" DUPLO_ENV_FILE=/dev/null \
+    DUPLO_TARGET=remote DUPLO_TOKEN=fixture "./scripts/$s.sh" "$TMP/agent.zip" 2>&1)"; RC=$?
+  if [ "$RC" -ne 0 ] && grep -q 'DUPLO_TARGET=remote but DUPLO_HOST is unset' <<<"$OUT" \
+    && ! grep -q 'local dev-kit stack only' <<<"$OUT"; then ok
+  else bad "rc=$RC out=$(head -1 <<<"$OUT")"; fi
+done
+
 t "run.sh failure hints tell the user to set DUPLO_TARGET=local"
 if ! grep -E '(run|re-run) \./scripts/register-|: +\./scripts/register-' run.sh | grep -q .; then ok; else bad "hint without DUPLO_TARGET=local"; fi
 

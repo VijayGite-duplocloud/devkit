@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+_LOCAL_ONLY="$(basename "$0")"   # _target.sh refuses a remote target before its host/token checks
 source "$(dirname "$0")/_target.sh"   # → BASE_URL + TOKEN from .env per DUPLO_TARGET
-require_local_target "$(basename "$0")"
 [ -n "$TOKEN" ] || { echo "No token resolved — set DUPLO_ADMIN_TOKEN (local) or DUPLO_TOKEN (remote) in .env." >&2; exit 1; }
 
 SKILL_NAME=devops
