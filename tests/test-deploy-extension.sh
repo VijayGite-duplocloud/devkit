@@ -41,8 +41,21 @@ esac
 SH
 cat > "$TMP/bin/curl" <<'SH'
 #!/usr/bin/env bash
+# Logs argv, and the contents of any `-H @file` header file while it still exists. A load-bundle call answers with
+# $STUB/http (default 200) and writes $STUB/body to the -o file.
 echo "$*" >> "$STUB/curl.log"
-case "$*" in *load-bundle*) printf 200 ;; esac
+prev=; out=
+for a in "$@"; do
+  case "$prev" in
+    -o) out="$a" ;;
+    -H) case "$a" in @*) cat "${a#@}" >> "$STUB/headers.log" ;; esac ;;
+  esac
+  prev="$a"
+done
+case "$*" in *load-bundle*)
+  [ -n "$out" ] && { cat "$STUB/body" 2>/dev/null || true; } > "$out"
+  printf '%s' "$(cat "$STUB/http" 2>/dev/null || echo 200)" ;;
+esac
 SH
 chmod +x "$TMP/bin/docker" "$TMP/bin/curl"
 
@@ -64,7 +77,7 @@ PY
 # run ZIP [VAR=value…] -> runs the copy with only the fixture .env and the stubs, leaving stdout+stderr in $OUT.
 run() {
   local zip="$1"; shift
-  : > "$STUB/curl.log"
+  : > "$STUB/curl.log"; : > "$STUB/headers.log"
   OUT="$(cd "$KIT" && env -u DUPLO_TARGET -u DUPLO_HOST -u DUPLO_TOKEN -u DUPLO_BASE -u DUPLO_ADMIN_TOKEN \
     -u DUPLO_ENV_FILE -u RUNTIME -u COMPOSE_PROJECT_NAME PATH="$TMP/bin:$PATH" STUB="$STUB" INSTALLER_WAIT_SECONDS=0 \
     "$@" ./scripts/deploy-extension.sh "$zip" 2>&1)"
@@ -125,6 +138,39 @@ rm -f "$STUB/up"
 t "with no installer container running"
 run "$ZIP"
 if [ "$RC" = 0 ] && posted; then ok; else bad "rc=$RC: $OUT"; fi
+
+echo
+echo "deploy-extension.sh sends the signature beside the zip:"
+
+SIG='eyJhbGciOiJFUzI1NiJ9.eyJpZCI6IngifQ.c2ln'
+SIGHDR="X-Duplo-Extension-Signature: $SIG"
+unsigned() { rm -f "$KIT/$ZIP.sig" "$STUB/http" "$STUB/body"; }
+
+t "a .sig beside the zip goes out as the header, trimmed of BOM and line ending"
+unsigned; printf '\357\273\277%s\r\n' "$SIG" > "$KIT/$ZIP.sig"; run "$ZIP"
+if [ "$RC" = 0 ] && grep -qxF "$SIGHDR" "$STUB/headers.log" && grep -q 'Signed: agent.zip.sig' <<<"$OUT"; then ok
+else bad "rc=$RC: $OUT"; fi
+
+t "the signature stays out of curl's arguments and the script's output"
+if ! grep -qF "$SIG" "$STUB/curl.log" && ! grep -qF "$SIG" <<<"$OUT"; then ok; else bad "leaked: $OUT"; fi
+
+t "a .sig the portal refuses fails with the refusal, once, and without an unsigned retry"
+unsigned; printf '%s\n' "$SIG" > "$KIT/$ZIP.sig"; printf 400 > "$STUB/http"
+printf '%s' 'Extension signature refused: digest_mismatch' > "$STUB/body"; run "$ZIP"
+if [ "$RC" = 1 ] && grep -q 'digest_mismatch' <<<"$OUT" && grep -q 'this exact zip' <<<"$OUT" \
+    && [ "$(grep -c load-bundle "$STUB/curl.log")" = 1 ]; then ok; else bad "rc=$RC: $OUT"; fi
+
+t "no .sig sends no signature header and prints no Signed line"
+unsigned; run "$ZIP"
+if [ "$RC" = 0 ] && ! grep -q 'X-Duplo-Extension-Signature' "$STUB/headers.log" "$STUB/curl.log" \
+    && ! grep -q 'Signed:' <<<"$OUT"; then ok; else bad "rc=$RC: $OUT"; fi
+
+t "signature_required with no .sig says how to sign"
+unsigned; printf 400 > "$STUB/http"
+printf '%s' 'Extension signature refused: signature_required. This license requires every extension to be signed.' > "$STUB/body"
+run "$ZIP"
+if [ "$RC" = 1 ] && grep -q 'signature_required' <<<"$OUT" && grep -q 'extension-sign' <<<"$OUT" \
+    && grep -q 'redeploy' <<<"$OUT"; then ok; else bad "rc=$RC: $OUT"; fi
 
 echo
 echo "$PASS passed, $FAIL failed"
