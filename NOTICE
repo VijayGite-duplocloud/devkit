@@ -54,7 +54,7 @@ LICENSED SEPARATELY UNDER THE TERMS IN TERMS.md. AS OF THIS WRITING THEY ARE:
 
     quay.io/duplocloud/backend
     quay.io/duplocloud/duplo-agent
-    quay.io/duplocloud/duplo-ai-helpdesk-ui
+    quay.io/duplocloud/duplo-ai-ui
     quay.io/duplocloud/duplo-xterm
 
 THAT LIST IS ILLUSTRATIVE, NOT EXHAUSTIVE. IT COVERS ANY REGISTRY AND ANY IMAGE
