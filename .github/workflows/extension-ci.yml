@@ -43,6 +43,10 @@ jobs:
       # Lifted to env so the login step can gate on its presence: the `secrets` context is not available
       # in an `if:` expression, but `env` is. A fork PR gets no org secrets, so this is empty there.
       QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+      # The publisher key and certificate that sign each bundle, lifted for the same reason as QUAY_USERNAME. The
+      # names match release.yml's. With either unset the bundles are built and deployed unsigned.
+      CONSOLE_SIGNING_KEY: ${{ secrets.CONSOLE_SIGNING_KEY }}
+      CONSOLE_SIGNING_CERT: ${{ vars.CONSOLE_SIGNING_CERT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -88,6 +92,32 @@ jobs:
         if: steps.guard.outputs.build == 'true'
         run: ./scripts/build-all.sh
 
+      # Lists the built bundles, the same ones the upload below takes, so the signing step can sign each. The key and
+      # certificate are not read here.
+      - name: List built bundles
+        id: bundles
+        if: steps.guard.outputs.build == 'true' && env.CONSOLE_SIGNING_KEY != '' && env.CONSOLE_SIGNING_CERT != ''
+        run: |
+          shopt -s nullglob
+          zips=(extensions/*/dist/agent.zip extension/*/dist/agent.zip extension/dist/agent.zip \
+                extensions/*/dist/sdk-*/agent.zip extension/*/dist/sdk-*/agent.zip extension/dist/sdk-*/agent.zip)
+          { echo "list<<EOF_BUNDLES"; printf '%s\n' "${zips[@]}"; echo "EOF_BUNDLES"; } >> "$GITHUB_OUTPUT"
+
+      # Writes agent.zip.sig beside each bundle, which scripts/deploy-extension.sh then sends with it. Skipped, so the
+      # run builds and deploys unsigned, unless both the key and the certificate are set. The inputs go to the action's
+      # environment, never to a command line, and nothing here prints them.
+      - name: Sign the bundles
+        if: steps.bundles.outcome == 'success' && steps.bundles.outputs.list != ''
+        uses: ./.github/actions/extension-sign
+        with:
+          bundle: ${{ steps.bundles.outputs.list }}
+          signing-key: ${{ env.CONSOLE_SIGNING_KEY }}
+          signing-cert: ${{ env.CONSOLE_SIGNING_CERT }}
+
+      - name: Note the missing signing credentials
+        if: steps.guard.outputs.build == 'true' && (env.CONSOLE_SIGNING_KEY == '' || env.CONSOLE_SIGNING_CERT == '')
+        run: echo "::notice::CONSOLE_SIGNING_KEY or CONSOLE_SIGNING_CERT is not set, so the bundles are not signed. A portal whose license requires signed agents will refuse the deploy."
+
       # Warnings only: what each changed agent's release will need (version bump, declared skills, Native
       # Federation frontend). !cancelled() so a failed build still reports the checks that need no bundle.
       - name: Release checks
@@ -106,6 +136,12 @@ jobs:
             extensions/*/dist/sdk-*/agent.zip
             extension/*/dist/sdk-*/agent.zip
             extension/dist/sdk-*/agent.zip
+            extensions/*/dist/agent.zip.sig
+            extension/*/dist/agent.zip.sig
+            extension/dist/agent.zip.sig
+            extensions/*/dist/sdk-*/agent.zip.sig
+            extension/*/dist/sdk-*/agent.zip.sig
+            extension/dist/sdk-*/agent.zip.sig
 
       # Deploy on push to main (auto) or a manual run with deploy=true. PRs build only.
       - name: Deploy all agents (hot-load to DuploCloud)
