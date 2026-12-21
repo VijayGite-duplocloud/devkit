@@ -155,6 +155,15 @@ and the namespace. By default it fetches root keys from the console's public `ro
 needs no credential. A `--root-key` flag substitutes a local key for testing and says so in its output, so
 that run is never mistaken for a check against the console's real roots.
 
+Signing also matters for `deploy-extension.sh` and `deploy-all.sh`. A portal whose license requires signed
+agents refuses an unsigned `load-bundle`, so the deploy sends the `agent.zip.sig` beside each zip as the
+`X-Duplo-Extension-Signature` header, and a bundle with no `.sig` goes out as before. Sign first, then deploy:
+`python3 scripts/extension-sign.py sign <zip>`, or the action above.
+
+The `Agent CI` workflow signs each bundle after the build when the repository sets the secret
+`CONSOLE_SIGNING_KEY` and the variable `CONSOLE_SIGNING_CERT`, the same names `release.yml` reads, and its
+deploy step then sends the signatures. Without both it builds and deploys unsigned, and the run notes that.
+
 ## Obfuscating a build
 
 DuploCloud's own agents ship with their backend assembly obfuscated by ArmDot, the same protection the
