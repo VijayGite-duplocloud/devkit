@@ -29,7 +29,7 @@ Which lib module gives you what:
 |---|---|
 | `searchable-datatable`, `ngx-datatable-column`, `ngbDropdown*` | `SearchableDatatableModule` (re-exports `NgbModule` + `NgxDatatableModule`) |
 | `form-field`, `validation-state`, `validation-errors`, `form-group-errors`, `FormsModule` | `SharedFormsModule` |
-| `scrollable-nav-tab`, `ngbNav`, `ngbDropdown`, `CommonModule`, `NgbModule` (the detail shell itself is raw Template-G markup — `duplo-extension-dev/reference/19-detail-page.md`) | `CommonLibComponentsModule` |
+| `scrollable-nav-tab`, `ngbNav`, `ngbDropdown`, `CommonModule`, `NgbModule` (the detail shell itself is raw Template-G markup — `duplo-agent-dev/reference/19-detail-page.md`) | `CommonLibComponentsModule` |
 
 > **Attribute directives fail silently.** A missing component import is `NG0304 unknown element`, but a
 > missing *directive* import just… does nothing. `ngbDropdown` with no `NgbModule` renders a dead button
@@ -216,7 +216,7 @@ inline base64 — so in practice this rarely applies here. Use it if you add rea
 
 ### 6.9 Structural directives ❌
 `*ngIf`, `*ngFor`, `*ngSwitchCase` are legacy. One live exception, documented in
-`duplo-extension-dev/reference/14-forms-and-wizards.md`: a **multi-step wizard hides inactive steps with
+`duplo-agent-dev/reference/14-forms-and-wizards.md`: a **multi-step wizard hides inactive steps with
 `[hidden]`, not `@if`**, so their controls stay registered with the form. That rule is about
 `[hidden]`-vs-destroying-the-DOM and applies to `@if` exactly as it did to `*ngIf`.
 

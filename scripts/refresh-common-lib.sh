@@ -5,7 +5,7 @@
 #   - Samples share ONE copy at the repo-root packages/ (they never leave this repo, so a shared
 #     relative path is safe).
 #   - The skill template keeps its OWN copy at
-#     .claude/skills/duplo-extension-dev/templates/helloworld/frontend/vendor/ — it gets cp -r'd out
+#     .claude/skills/duplo-agent-dev/templates/helloworld/frontend/vendor/ — it gets cp -r'd out
 #     to extensions/<name>/ or a provisioning-ticket workdir, so it can't depend on reaching back to
 #     repo-root packages/; it must stay self-contained.
 #
@@ -32,7 +32,7 @@ case "$(basename "$TGZ")" in
   *) echo "Refusing: '$(basename "$TGZ")' is not a duplocloud-internal-ng-common-lib-*.tgz" >&2; exit 1 ;;
 esac
 NAME="$(basename "$TGZ")"
-TEMPLATE_VENDOR=".claude/skills/duplo-extension-dev/templates/helloworld/frontend/vendor"
+TEMPLATE_VENDOR=".claude/skills/duplo-agent-dev/templates/helloworld/frontend/vendor"
 
 # drop the new tarball into both locations; remove any older lib tarball from each
 mkdir -p packages "$TEMPLATE_VENDOR"

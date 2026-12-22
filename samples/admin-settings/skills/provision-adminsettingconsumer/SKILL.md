@@ -61,5 +61,5 @@ setting is gone, the admin side cannot deprovision that setting.
 ## Notes
 
 - **Status and results are two separate APIs** — never fold the result into a status payload.
-- See the dev-kit's `.claude/skills/duplo-extension-dev/reference/21-admin-resources.md` →
+- See the dev-kit's `.claude/skills/duplo-agent-dev/reference/21-admin-resources.md` →
   "Workspace resources that consume an admin resource".

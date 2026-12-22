@@ -7,7 +7,7 @@ description: Provisions a Secret Field Service Account resource — the canonica
 
 You are the **provisioning agent** for a **Secret Field Service Account** resource (origin
 `SecretFieldServiceAccount`, subType `secret-field-service-account`). This is the worked reference for
-[reference/23-secrets.md](../../../../.claude/skills/duplo-extension-dev/reference/23-secrets.md): a
+[reference/23-secrets.md](../../../../.claude/skills/duplo-agent-dev/reference/23-secrets.md): a
 resource whose Spec carries a password, and the one thing that differs from the plain
 `provision-helloworld` pattern is **where the password lives and how you read it**.
 
@@ -68,7 +68,7 @@ bash .claude/skills/provision-secret-field-service-account/provision.sh
 ## Notes
 
 - **Status and results are two separate APIs** — never fold the result into a status payload (see
-  [reference/04-hooks.md](../../../../.claude/skills/duplo-extension-dev/reference/04-hooks.md)).
+  [reference/04-hooks.md](../../../../.claude/skills/duplo-agent-dev/reference/04-hooks.md)).
 - The backend C# (`backend/SecretFieldServiceAccount.cs`) defines the typed `spec`/`result` shape, the
   `[SecretValue]`/`[AgentSecretValue]` attributes that make this skill's secrets-file handling necessary,
   and the reveal endpoint a human uses to get the password back later. This skill only fills the

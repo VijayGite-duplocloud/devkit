@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Backend for the Calculator extension — compiled by the duplo-extension-dev skill with `dotnet publish`.
+    Backend for the Calculator extension — compiled by the duplo-agent-dev skill with `dotnet publish`.
     The SDK is referenced compile-only (ExcludeAssets="runtime") and exact-pinned to the running host
     version, so the extension ships only its own DLL and shares the host's SDK type identity at load time.
   -->

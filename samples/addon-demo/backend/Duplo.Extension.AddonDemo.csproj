@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Backend for the Add-on Demo extension — compiled by the duplo-extension-dev skill with `dotnet publish`.
+    Backend for the Add-on Demo extension — compiled by the duplo-agent-dev skill with `dotnet publish`.
     The build skill:
       1. GET  {host}/v1/aiservicedesk/extensions/sdk-version  -> -p:DuploSdkVersion=<value>
       2. GET  {host}/v1/aiservicedesk/extensions/sdk-bundle   -> unzip into ./sdk-packages
