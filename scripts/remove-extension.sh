@@ -11,10 +11,11 @@ if [ "${1:-}" = "--confirm-soft" ]; then QUERY="?confirm=soft"; shift; fi
 ID="${1:?usage: remove-extension.sh [--confirm-soft] <extension-id>}"
 source "$(dirname "$0")/_target.sh"   # → BASE_URL + TOKEN from .env per DUPLO_TARGET
 [ -n "$TOKEN" ] || { echo "No token resolved — set DUPLO_ADMIN_TOKEN (local) or DUPLO_TOKEN (remote) in .env." >&2; exit 1; }
+agent_routes_init                     # → AGENT_API_ADMIN: admin/agents, or admin/extensions on an older platform
 
 echo "==> Removing agent '$ID' from $BASE_URL"
 BODY="$(mktemp)"; trap 'rm -f "$BODY"' EXIT
-STATUS="$(curl -sS -o "$BODY" -w '%{http_code}' -X DELETE "$BASE_URL/v1/aiservicedesk/admin/extensions/$ID$QUERY" \
+STATUS="$(curl -sS -o "$BODY" -w '%{http_code}' -X DELETE "$BASE_URL/v1/aiservicedesk/$AGENT_API_ADMIN/$ID$QUERY" \
   -H "Authorization: Bearer $TOKEN")"
 case "$STATUS" in
   2??) echo "==> Removed (route withdrawn live)." ;;

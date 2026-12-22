@@ -215,7 +215,7 @@ On a host restart, a persisted extension that fails these checks is skipped with
   `Duplo.Ai.DataManagement.AccessControl.*` and `Duplo.Ai.Model.AccessCategory`). Against an older
   host the attribute fails to compile (`CS0246: AccessControl not found`) — either upgrade the host
   or remove the declaration until it's upgraded. Check with
-  `GET /v1/aiservicedesk/extensions/sdk-bundle` if you're unsure what your host serves.
+  `GET /v1/aiservicedesk/agent-studio/sdk-bundle` (`…/extensions/sdk-bundle` on an older host) if you're unsure what your host serves.
 - Adding the declaration to an existing extension is a behavior change for non-admin users:
   broad workspace grants (ALL verbs + subtree cascade — including every permission set migrated
   from the legacy model) keep working automatically; users with narrow grants need the new node

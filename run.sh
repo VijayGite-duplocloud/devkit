@@ -1313,7 +1313,15 @@ if [ "$STUDIO_UP" != 1 ]; then
 fi
 
 # ── permanent admin token (idempotent) ────────────────────────────────────────
-token_ok() { curl -fsS -o /dev/null --max-time 6 "$API/v1/aiservicedesk/admin/extensions" -H "Authorization: Bearer $1" 2>/dev/null; }
+# admin/agents is the agent name; admin/extensions is the same endpoint on a platform that predates it. A token is
+# good if either answers 2xx, so a stack built from an older platform image still passes.
+token_ok() {
+  local r
+  for r in admin/agents admin/extensions; do
+    curl -fsS -o /dev/null --max-time 6 "$API/v1/aiservicedesk/$r" -H "Authorization: Bearer $1" 2>/dev/null && return 0
+  done
+  return 1
+}
 TOK="$(getenv DUPLO_ADMIN_TOKEN)"
 if [ -z "$TOK" ] || ! token_ok "$TOK"; then
   echo "==> Minting permanent admin API token…"

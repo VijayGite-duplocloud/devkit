@@ -94,7 +94,7 @@ Two things to know before reloading in a shared environment:
 
 - The attribute compiles only against a host whose SDK ships the access-control types; on an older
   host the build fails with `CS0246: AccessControl not found` — upgrade the host first. Check what
-  yours serves with `GET /v1/aiservicedesk/extensions/sdk-bundle`.
+  yours serves with `GET /v1/aiservicedesk/agent-studio/sdk-bundle` (`…/extensions/sdk-bundle` on a platform that predates the agent names).
 - Opting in is a behavior change for non-admin users: permission sets with a broad workspace grant
   (ALL verbs, "applies to whole subtree" — including every set migrated from the legacy model) keep
   working with no admin action, but users with narrow grants need the new node (and any named

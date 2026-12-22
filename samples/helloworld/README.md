@@ -39,8 +39,11 @@ The example resource takes `firstName` + `lastName` and produces `fullName`, per
 
 ```bash
 # 1. SDK feed — pin the agent to the host's exact SDK version
-SDK_VER=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$DUPLO_BASE/v1/aiservicedesk/extensions/sdk-version" | jq -r .version)
-curl -fsS -H "Authorization: Bearer $TOKEN" "$DUPLO_BASE/v1/aiservicedesk/extensions/sdk-bundle" -o /tmp/sdk.zip
+# agent-studio is the current route name; a platform that predates it serves the same endpoints as extensions/
+SEG=agent-studio
+curl -fsS -o /dev/null -H "Authorization: Bearer $TOKEN" "$DUPLO_BASE/v1/aiservicedesk/$SEG/sdk-version" || SEG=extensions
+SDK_VER=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$DUPLO_BASE/v1/aiservicedesk/$SEG/sdk-version" | jq -r .version)
+curl -fsS -H "Authorization: Bearer $TOKEN" "$DUPLO_BASE/v1/aiservicedesk/$SEG/sdk-bundle" -o /tmp/sdk.zip
 unzip -o /tmp/sdk.zip -d backend/sdk-packages
 
 # 2. Backend DLL. The SDK is compile-only, but publish still copies its whole transitive closure
@@ -63,7 +66,8 @@ rm -f agent.zip   # zip updates in place — drop the stale archive first so the
 ( cd pkg && zip -r ../agent.zip . )
 
 # 5. Upload the bundle — the studio unpacks + hot-loads the DLL
-curl -fsS -X POST "$DUPLO_BASE/v1/aiservicedesk/user/data/workspaces/$WS/environment/extension-studio/$ID/load-bundle" \
+# environment/agent-studio; on a platform that predates the agent names the same endpoint is environment/extension-studio
+curl -fsS -X POST "$DUPLO_BASE/v1/aiservicedesk/user/data/workspaces/$WS/environment/agent-studio/$ID/load-bundle" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" --data-binary @agent.zip
 ```
 

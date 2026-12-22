@@ -76,12 +76,12 @@ naming_gate() {
       esac
     done < <(grep -rhoE 'BsonCollection\("[^"]*"\)' "$DIR/backend" 2>/dev/null || true)
     while IFS= read -r r; do
-      printf '%s' "$r" | grep -qE 'environment/(extensions/|extension-studio)' && continue
+      printf '%s' "$r" | grep -qE 'environment/(extensions/|extension-studio|agent-studio)' && continue
       echo "  ✗ controller route not under 'environment/extensions/': $r" >&2; viol=1
     done < <(grep -rhoE 'Route\("[^"]*environment/[^"]*"\)' "$DIR/backend" 2>/dev/null || true)
     if [ -d "$DIR/skills" ]; then
       bad=$(grep -rnE 'environment/[a-z0-9-]+' "$DIR/skills" 2>/dev/null \
-            | grep -vE 'environment/(extensions/|extension-studio)' | grep -vE 'environment/\{' || true)
+            | grep -vE 'environment/(extensions/|extension-studio|agent-studio)' | grep -vE 'environment/\{' || true)
       [ -n "$bad" ] && { echo "  ! skill callback URL(s) not under 'environment/extensions/' — confirm they target this agent's restSegment:" >&2; printf '%s\n' "$bad" | sed 's/^/      /' >&2; }
     fi
     # The FE service builds its data URL from REST_SEGMENT, which MUST be the full 'extensions/<…>' path. A bare leaf

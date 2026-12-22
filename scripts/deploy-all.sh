@@ -20,10 +20,11 @@ host_sdk_version() {
   source "$(dirname "$0")/_target.sh"
   BASE_URL="${BASE_URL%/}"
   [ -n "${TOKEN:-}" ] || { echo "No token resolved — set DUPLO_ADMIN_TOKEN (local) or DUPLO_TOKEN (remote)." >&2; exit 1; }
-  host_sdk="$(curl -sSL -m 30 -H "Authorization: Bearer $TOKEN" "$BASE_URL/v1/aiservicedesk/extensions/sdk-version" \
+  agent_routes_init   # → AGENT_API_PUBLIC: agent-studio, or extensions on an older platform
+  host_sdk="$(curl -sSL -m 30 -H "Authorization: Bearer $TOKEN" "$BASE_URL/v1/aiservicedesk/$AGENT_API_PUBLIC/sdk-version" \
     | jq -r '.version // empty' 2>/dev/null || true)"
   [ -n "$host_sdk" ] \
-    || { echo "ERROR: could not read the host SDK version from $BASE_URL/v1/aiservicedesk/extensions/sdk-version" >&2; exit 1; }
+    || { echo "ERROR: could not read the host SDK version from $BASE_URL/v1/aiservicedesk/$AGENT_API_PUBLIC/sdk-version" >&2; exit 1; }
   printf '%s\n' "$host_sdk"
 }
 

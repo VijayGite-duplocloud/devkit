@@ -12,9 +12,9 @@
 # console's renameable display slug. Catalog rows are matched on manifestId, falling back to id.
 #
 # Flow (DUPLOAI-4813, per the ticket's trace of backend → installer):
-#   1. POST …/extension-registry/catalog/refresh, so the installer's catalog isn't stale right after a new license.
+#   1. POST …/agent-registry/catalog/refresh, so the installer's catalog isn't stale right after a new license.
 #      It answers with the whole catalog document, which is used as-is: one call, no separate GET. Only a failed
-#      refresh is a warning followed by GET …/extension-registry/catalog (the cached one).
+#      refresh is a warning followed by GET …/agent-registry/catalog (the cached one).
 #      If the catalog's installer block says the installer hasn't completed a good pass yet (not ready, no pass, or
 #      a failed last pass — e.g. backend-call-failed right after startup), marks[] is not to be trusted: the catalog
 #      is re-read every EXT_INSTALL_POLL seconds for up to EXT_CATALOG_WAIT seconds (default 120) until it has.
@@ -27,7 +27,7 @@
 #          unless the installer never completed a good pass within EXT_CATALOG_WAIT: then it is an error (re-run).
 #        - the row's installedVersion already is that version → nothing to do. That is the agent's current
 #          loaded version, so a separate GET …/extensions/{id}/versions would only repeat it.
-#   3. POST …/extension-registry/install {"extensionId","version","pin":false}. The installer works in the
+#   3. POST …/agent-registry/install {"extensionId","version","pin":false}. The installer works in the
 #      background: 202 (accepted) or 200 (a request was already pending) both carry a requestId and state.
 #   4. Poll the catalog's requests[] for that request until it is done (installed), failed or backed-out (an
 #      error, with the installer's reason — e.g. not-entitled when the license doesn't list it), or until
@@ -48,7 +48,8 @@ cd "$(dirname "$0")/.."
 
 source "$(dirname "$0")/_target.sh"   # → BASE_URL + TOKEN from .env per DUPLO_TARGET
 [ -n "$TOKEN" ] || { echo "No token resolved — set DUPLO_ADMIN_TOKEN (local) or DUPLO_TOKEN (remote) in .env." >&2; exit 1; }
-ADMIN="$BASE_URL/v1/aiservicedesk/admin"
+agent_routes_init                     # → AGENT_API_REGISTRY: admin/agent-registry, or admin/extension-registry on an older platform
+REGISTRY="$BASE_URL/v1/aiservicedesk/$AGENT_API_REGISTRY"
 TIMEOUT="${EXT_INSTALL_TIMEOUT:-300}"; [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || TIMEOUT=300
 POLL="${EXT_INSTALL_POLL:-5}";        [[ "$POLL" =~ ^[0-9]+$ ]] || POLL=5
 CATALOG_WAIT="${EXT_CATALOG_WAIT:-120}"; [[ "$CATALOG_WAIT" =~ ^[0-9]+$ ]] || CATALOG_WAIT=120
@@ -94,10 +95,10 @@ done
 # ── the registry catalog: refreshed, read once ──────────────────────────────────────────────────
 # The refresh answers with the whole catalog document (versions, marks, requests, installed state), so its reply is
 # the catalog. Only a failed refresh falls back to a GET of the cached one.
-REPLY_="$(api POST "$ADMIN/extension-registry/catalog/refresh")"; CODE="$(status_of "$REPLY_")"
+REPLY_="$(api POST "$REGISTRY/catalog/refresh")"; CODE="$(status_of "$REPLY_")"
 if [[ "$CODE" != 2* ]]; then
   echo "    ! could not refresh the agent catalog: HTTP $CODE: $(err_msg "$(body_of "$REPLY_")") — using the cached one" >&2
-  REPLY_="$(api GET "$ADMIN/extension-registry/catalog")"; CODE="$(status_of "$REPLY_")"
+  REPLY_="$(api GET "$REGISTRY/catalog")"; CODE="$(status_of "$REPLY_")"
 fi
 CATALOG="$(body_of "$REPLY_")"
 
@@ -150,7 +151,7 @@ if [ "$INSTALLER" != settled ]; then
   deadline=$((SECONDS + CATALOG_WAIT))
   while [ "$INSTALLER" != settled ] && [ "$SECONDS" -lt "$deadline" ]; do
     sleep "$POLL"
-    got="$(api GET "$ADMIN/extension-registry/catalog")"
+    got="$(api GET "$REGISTRY/catalog")"
     [[ "$(status_of "$got")" == 2* ]] || continue
     st="$(installer_state "$(body_of "$got")")"
     [ "$st" = "catalog unreadable" ] && continue
@@ -214,7 +215,7 @@ if m:
 wait_for_install() {
   local id="$1" ver="$2" rid="$3" deadline=$((SECONDS + TIMEOUT)) last="accepted" got state why
   while :; do
-    got="$(api GET "$ADMIN/extension-registry/catalog")"
+    got="$(api GET "$REGISTRY/catalog")"
     if [[ "$(status_of "$got")" == 2* ]]; then
       state="$(request_state "$(body_of "$got")" "$id" "$ver" "$rid")"
       why=""; [ "${state#* }" = "$state" ] || why="${state#* }"; state="${state%% *}"
@@ -255,7 +256,7 @@ for id in "${IDS[@]}"; do
   esac
 
   REQ="$(ID="$id" V="$ver" python3 -c 'import json,os;print(json.dumps({"extensionId":os.environ["ID"],"version":os.environ["V"],"pin":False}))')"
-  REPLY_="$(api POST "$ADMIN/extension-registry/install" "$REQ")"; CODE="$(status_of "$REPLY_")"
+  REPLY_="$(api POST "$REGISTRY/install" "$REQ")"; CODE="$(status_of "$REPLY_")"
   if [[ "$CODE" != 2* ]]; then
     echo "    ✗ $id $ver — install failed: HTTP $CODE: $(err_msg "$(body_of "$REPLY_")")" >&2; FAILED=1; continue
   fi

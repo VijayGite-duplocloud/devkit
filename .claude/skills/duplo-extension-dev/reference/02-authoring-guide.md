@@ -404,8 +404,8 @@ your local machine:
 3. `(cd frontend && npm ci && npm run build)` → `frontend/dist/remoteEntry.json` + its ESM chunks.
    The host parses ONLY a **Native Federation `remoteEntry.json`** — a Webpack `remoteEntry.js` will not load.
 4. Zip `{manifest.json, backend/, fe/, skills/}`.
-5. **Load:** in-platform → `POST …/environment/extension-studio/{id}/load-bundle` (scoped token); local →
-   `POST …/admin/extensions/load-bundle` (admin token).
+5. **Load:** in-platform → `POST …/environment/agent-studio/{id}/load-bundle` (scoped token); local →
+   `POST …/admin/agents/load-bundle` (admin token).
 
 Then the new resource's route is live: `GET …/environment/<restSegment>` → 200, and it appears in the menu.
 

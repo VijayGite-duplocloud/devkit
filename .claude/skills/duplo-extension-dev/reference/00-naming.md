@@ -63,7 +63,7 @@ callbacks hit the wrong controller.
 - the legacy singular `frontend.menu` key is absent — that row's "Never" condition;
 - every backend `[BsonCollection("…")]` is `extension_`-prefixed;
 - every controller `[Route]` containing `environment/` sits under `environment/extensions/` (the platform's
-  reserved `environment/extension-studio` is the only other accepted prefix);
+  reserved `environment/agent-studio` — and its original name `environment/extension-studio` — are the only other accepted prefixes);
 - the FE service's `REST_SEGMENT` is the full `extensions/<…>` path **and**, for a single top-level resource,
   equals the manifest `resources[].restSegment` — so the FE data-call URL can't drift from the backend route;
 - a renamed extension ships no leftover `HelloWorld`/`HelloService`/`hw-` identifiers, nor the template's setup

@@ -152,7 +152,7 @@ written to `dist/agent.zip`, and a bundle for a version no longer listed is remo
 A feed build needs no `.env` and no `DUPLO_HOST` or `DUPLO_TOKEN`, since it never calls a host. Those are needed
 only to deploy. `./scripts/deploy-all.sh` reads the host's SDK version and hands it the one bundle stamped with
 that version, and fails when no built bundle matches, so the version a host reports at
-`GET /v1/aiservicedesk/extensions/sdk-version` has to be in the list. In CI the same list is the repository
+`GET /v1/aiservicedesk/agent-studio/sdk-version` (`…/extensions/sdk-version` on a platform that predates the agent names) has to be in the list. In CI the same list is the repository
 variable `DUPLO_SDK_VERSIONS`; see [CLI reference](docs/cli-reference.md#ci-workflows).
 
 ## Documentation

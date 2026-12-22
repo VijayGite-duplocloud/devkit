@@ -22,12 +22,12 @@ skill in a ticket. The platform (`ResourceProvisioningManager`,
 
 Load endpoint (resource-scoped, on the Agent resource):
 ```
-POST {DUPLO_HOST}/v1/aiservicedesk/user/data/workspaces/{ws}/environment/extension-studio/{id}/load-bundle
+POST {DUPLO_HOST}/v1/aiservicedesk/user/data/workspaces/{ws}/environment/agent-studio/{id}/load-bundle
 Authorization: Bearer {DUPLO_TOKEN}        # the scoped token
 Content-Type: application/zip
 <bundle.zip>
 ```
-Then mark the Agent resource done with `POST …/environment/extension-studio/{id}/status {"status":"Complete"}`.
+Then mark the Agent resource done with `POST …/environment/agent-studio/{id}/status {"status":"Complete"}`.
 
 ## Mode B — Local developer (Claude on your machine)
 
@@ -38,7 +38,7 @@ Run this skill locally. It cannot rely on an injected token, so **you provide**:
 
 Build the bundle the same way, then register via the **admin** endpoint:
 ```
-POST {BASE}/v1/aiservicedesk/admin/extensions/load-bundle      # [Authorize(Roles="Administrator")]
+POST {BASE}/v1/aiservicedesk/admin/agents/load-bundle      # [Authorize(Roles="Administrator")]
 Authorization: Bearer {ADMIN_TOKEN}
 Content-Type: application/zip
 <bundle.zip>
@@ -46,15 +46,17 @@ Content-Type: application/zip
 Admin extension management (`Duplo.Ai.Studio.ExtensionStudio/Controllers/Admin/ExtensionsController.cs`):
 | Verb · Route | Purpose |
 |---|---|
-| `POST /v1/aiservicedesk/admin/extensions/load-bundle` | Load/upgrade from a zip body (unpacks + hot-loads). |
-| `POST /v1/aiservicedesk/admin/extensions/load` | Load from a `manifest` (DLL already staged on the extensions volume). |
-| `GET /v1/aiservicedesk/admin/extensions/{id}/versions` | List loaded versions (rollback candidates). |
-| `POST /v1/aiservicedesk/admin/extensions/{id}/activate/{version}` | Activate a previously loaded version (rollback). |
-| `GET  /v1/aiservicedesk/admin/extensions` · `GET {id}` | List / inspect loaded extensions. |
-| `POST /v1/aiservicedesk/admin/extensions/{id}/disable` | Unregister (unload, withdraw routes). |
-| `DELETE /v1/aiservicedesk/admin/extensions/{id}` | Disable + purge the record. |
-| `GET /v1/aiservicedesk/extensions/sdk-version` | Host SDK version (authenticated — send the bearer token). |
-| `GET /v1/aiservicedesk/extensions/sdk-bundle` | SDK NuGet feed as a zip (authenticated — send the bearer token). |
+| `POST /v1/aiservicedesk/admin/agents/load-bundle` | Load/upgrade from a zip body (unpacks + hot-loads). |
+| `POST /v1/aiservicedesk/admin/agents/load` | Load from a `manifest` (DLL already staged on the extensions volume). |
+| `GET /v1/aiservicedesk/admin/agents/{id}/versions` | List loaded versions (rollback candidates). |
+| `POST /v1/aiservicedesk/admin/agents/{id}/activate/{version}` | Activate a previously loaded version (rollback). |
+| `GET  /v1/aiservicedesk/admin/agents` · `GET {id}` | List / inspect loaded extensions. |
+| `POST /v1/aiservicedesk/admin/agents/{id}/disable` | Unregister (unload, withdraw routes). |
+| `DELETE /v1/aiservicedesk/admin/agents/{id}` | Disable + purge the record. |
+| `GET /v1/aiservicedesk/agent-studio/sdk-version` | Host SDK version (authenticated — send the bearer token). |
+| `GET /v1/aiservicedesk/agent-studio/sdk-bundle` | SDK NuGet feed as a zip (authenticated — send the bearer token). |
+
+**Route names.** Each route above is served under its agent name (`admin/agents`, `agent-studio`, `environment/agent-studio`) and, unchanged, under its original name (`admin/extensions`, `extensions`, `environment/extension-studio`): same handler, same authorization. A platform that predates the agent names serves only the original ones, so against an older host use those — `scripts/*.sh` pick the right one by probing. Routes an agent defines itself (`admin/extensions/<seg>/…`, `environment/extensions/<seg>`) keep their names.
 
 The skill **auto-detects** the mode: if `$DUPLO_TOKEN` + `$DUPLO_BASE`/`$DUPLO_HOST` are present →
 Mode A (in-ticket); otherwise → Mode B (ask for base URL + admin token).

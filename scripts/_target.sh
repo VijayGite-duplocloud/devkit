@@ -34,3 +34,40 @@ else
   BASE_URL="${DUPLO_BASE:-http://localhost:${_PORT:-60021}}"
   TOKEN="${DUPLO_ADMIN_TOKEN:-$(_envv DUPLO_ADMIN_TOKEN)}"
 fi
+
+# ── agent-named API routes, with a fallback for platforms that predate them ────────────────────────────────────
+# The platform serves each agent endpoint under its agent name AND under its original "extension" name (same
+# handler, same auth). Platforms that predate the agent names serve only the original ones. The route families:
+#
+#   variable             agent name              original name
+#   AGENT_API_ADMIN      admin/agents            admin/extensions
+#   AGENT_API_REGISTRY   admin/agent-registry    admin/extension-registry
+#   AGENT_API_PUBLIC     agent-studio            extensions            (sdk-version, sdk-bundle, ui-manifest, ...)
+#
+# agent_routes_init sets the three variables (paths below /v1/aiservicedesk/) for $BASE_URL. Call it once, in the
+# main shell and not inside $(...), after BASE_URL and TOKEN are known. It probes the platform with
+# GET agent-studio/sdk-version: the agent names are in use only when the route demonstrably exists, which is a 2xx
+# whose body is the sdk-version JSON (a proxy's catch-all page is not), or a 401/403 (only a real route answers
+# those). Everything else (404 from a platform that predates the agent names, platform unreachable, 5xx, any other
+# answer) uses the original names, because every platform serves those.
+# DUPLO_AGENT_ROUTES=agent|legacy skips the probe.
+agent_routes_init() {
+  local style="${DUPLO_AGENT_ROUTES:-}" resp code body auth=()
+  case "$style" in agent|legacy) ;; *) style="" ;; esac
+  if [ -z "$style" ]; then
+    [ -z "${TOKEN:-}" ] || auth=(-H "Authorization: Bearer $TOKEN")
+    resp="$(curl -sSL -m 10 -w '\n%{http_code}' ${auth[@]+"${auth[@]}"} \
+      "${BASE_URL%/}/v1/aiservicedesk/agent-studio/sdk-version" 2>/dev/null)" || resp=$'\n000'
+    code="${resp##*$'\n'}"; body="${resp%$'\n'*}"
+    case "$code" in
+      2??) case "$body" in *'"version"'*|*'"Version"'*) style=agent ;; *) style=legacy ;; esac ;;
+      401|403) style=agent ;;
+      *) style=legacy ;;
+    esac
+  fi
+  if [ "$style" = agent ]; then
+    AGENT_API_ADMIN=admin/agents; AGENT_API_REGISTRY=admin/agent-registry; AGENT_API_PUBLIC=agent-studio
+  else
+    AGENT_API_ADMIN=admin/extensions; AGENT_API_REGISTRY=admin/extension-registry; AGENT_API_PUBLIC=extensions
+  fi
+}

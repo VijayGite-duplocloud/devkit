@@ -39,8 +39,16 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-echo "$method $url $body" >> "$STUB/curl.log"
 reply() { printf '%s\n%s' "$1" "$2"; }
+# The route probe in scripts/_target.sh. Answered without being logged, so the call sequences below stay the
+# script's own calls. A platform that has the agent names answers sdk-version; an older one has no such route
+# (the default here: a missing $STUB/agent-platform).
+case "$url" in */agent-studio/sdk-version)
+  if [ -f "$STUB/agent-platform" ]; then reply '{"version":"1.4.0"}' 200; else reply '' 404; fi; exit 0 ;;
+esac
+echo "$method $url $body" >> "$STUB/curl.log"
+# The agent-named registry is the same endpoint: match on the original name, after logging what was really called.
+url="${url/\/admin\/agent-registry\//\/admin\/extension-registry\/}"
 case "$url" in
   */extension-registry/catalog/refresh|*/extension-registry/catalog)
     case "$url" in */refresh)
@@ -123,7 +131,7 @@ run() {
 }
 # installs → one normalised JSON body per install POST, in call order.
 installs() {
-  sed -n 's#^POST [^ ]*/extension-registry/install ##p' "$STUB/curl.log" \
+  sed -n -E 's#^POST [^ ]*/(extension|agent)-registry/install ##p' "$STUB/curl.log" \
     | python3 -c 'import json,sys
 for l in sys.stdin:
     if l.strip(): print(json.dumps(json.loads(l), sort_keys=True, separators=(",", ":")))'
@@ -329,6 +337,20 @@ then ok; else bad "rc=$RC out=$OUT err=$ERR"; fi
 reset; echo '{"state":"accepted"}' > "$STUB/install.body"; run com.example.x
 t "poll_without_request_id: the request is matched on id and version"
 if [ "$RC" = 0 ] && has "$OUT" "    ✔ com.example.x 1.10.0 — installed"; then ok; else bad "rc=$RC out=$OUT err=$ERR"; fi
+
+# The same flow on a platform that has the agent names: every call goes to admin/agent-registry, none to the old name.
+reset; touch "$STUB/agent-platform"; run com.example.x
+t "agent_names: a platform with the agent names is called as admin/agent-registry, never admin/extension-registry"
+expected="POST $API/agent-registry/catalog/refresh
+POST $API/agent-registry/install
+GET $API/agent-registry/catalog"
+if [ "$RC" = 0 ] && [ "$(calls)" = "$expected" ] && ! grep -q 'extension-registry' "$STUB/curl.log" \
+   && has "$OUT" "    ✔ com.example.x 1.10.0 — installed"; then ok; else bad "rc=$RC calls=$(calls) err=$ERR"; fi
+
+reset; run com.example.x
+t "older_platform: a platform that predates the agent names is called as admin/extension-registry, never admin/agent-registry"
+if [ "$RC" = 0 ] && ! grep -q 'agent-registry' "$STUB/curl.log" && grep -q '/admin/extension-registry/' "$STUB/curl.log"
+then ok; else bad "rc=$RC calls=$(calls) err=$ERR"; fi
 
 echo
 echo "$PASS passed, $FAIL failed"

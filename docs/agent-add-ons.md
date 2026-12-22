@@ -95,11 +95,13 @@ const token = inject<any>('REMOTE_AgentAddOns' as any, { optional: true });
 When the token is absent, the same data is available over HTTP through the host `HttpClient`
 (`REMOTE_DuploHttpClient`):
 
-- `GET /v1/aiservicedesk/extensions/{extensionId}/add-ons` returns
+- `GET /v1/aiservicedesk/agent-studio/{extensionId}/add-ons` returns
   `[{id, name, description, unlocked, priceLabel, purchaseStatus, trialEndsAt, cancelAt, purchaseUrl}]`.
-- `POST /v1/aiservicedesk/extensions/{extensionId}/add-ons/refresh` re-reads the add-ons from the console and returns
+- `POST /v1/aiservicedesk/agent-studio/{extensionId}/add-ons/refresh` re-reads the add-ons from the console and returns
   the same list. Any signed-in user can call it, so it is throttled to one console read every 30 seconds per backend
   instance; a call inside that window returns the current list without asking the console again.
+- Both are also served under the original `/v1/aiservicedesk/extensions/{extensionId}/add-ons` — same handler. Code in an
+  agent that must also run on a platform that predates the agent names should keep calling `extensions/`.
 
 If neither answers, show "Add-ons unavailable" rather than an error.
 `samples/addon-demo/frontend/src/app/addon.service.ts` shows the token with the HTTP fallback in one place.

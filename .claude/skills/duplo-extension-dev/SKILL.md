@@ -467,10 +467,14 @@ there's no script. After it succeeds, skip to Phase 6.
 ```bash
 # Capture then validate (don't pipe straight to jq — a redirect/error page yields a cryptic jq parse error).
 # -L follows http→https redirects.
-SDK_RESP=$(curl -fsSL -H "Authorization: Bearer $DUPLO_TOKEN" "${DUPLO_BASE:-$DUPLO_HOST}/v1/aiservicedesk/extensions/sdk-version")
+# agent-studio is the current route name; a platform that predates it serves the same endpoints under extensions/.
+HOST="${DUPLO_BASE:-$DUPLO_HOST}"
+for SEG in agent-studio extensions; do
+  SDK_RESP=$(curl -fsSL -H "Authorization: Bearer $DUPLO_TOKEN" "$HOST/v1/aiservicedesk/$SEG/sdk-version") && break
+done
 SDK_VER=$(printf '%s' "$SDK_RESP" | jq -r '.version // empty')
 [ -n "$SDK_VER" ] || { echo "Bad sdk-version response (is DUPLO_HOST the studio base URL, reachable, https?): $SDK_RESP" >&2; exit 1; }
-curl -fsSL -H "Authorization: Bearer $DUPLO_TOKEN" "${DUPLO_BASE:-$DUPLO_HOST}/v1/aiservicedesk/extensions/sdk-bundle" -o /tmp/sdk.zip
+curl -fsSL -H "Authorization: Bearer $DUPLO_TOKEN" "$HOST/v1/aiservicedesk/$SEG/sdk-bundle" -o /tmp/sdk.zip
 unzip -o /tmp/sdk.zip -d extensions/<name>/backend/sdk-packages
 ```
 Write `$SDK_VER` into `manifest.json` `sdkVersion` — the loader checks it against the range it loads
@@ -512,9 +516,9 @@ rm -f extensions/<name>/dist/agent.zip   # zip updates in place — drop the sta
 
 ## Phase 6 — load (mode-specific) + write back
 
-**In-platform** (resource-scoped token; the Agent resource itself lives under `environment/extension-studio/…`,
+**In-platform** (resource-scoped token; the Agent resource itself lives under `environment/agent-studio/…` (`environment/extension-studio/…` on a platform that predates the agent names),
 NOT `environment/extensions/…` — that namespace is for the resources agents contribute:
-`RES=${DUPLO_HOST}/v1/aiservicedesk/user/data/workspaces/<ownerWorkspaceId>/environment/extension-studio/<id>`):
+`RES=${DUPLO_HOST}/v1/aiservicedesk/user/data/workspaces/<ownerWorkspaceId>/environment/agent-studio/<id>`):
 ```bash
 curl -fsS -X POST "$RES/load-bundle" -H "Authorization: Bearer $DUPLO_TOKEN" \
   -H "Content-Type: application/zip" --data-binary @extensions/<name>/dist/agent.zip
@@ -527,7 +531,8 @@ curl -fsS -X POST "$RES/status" -H "Authorization: Bearer $DUPLO_TOKEN" -H "Cont
 ```
 Equivalent raw call:
 ```bash
-curl -fsS -X POST "${DUPLO_BASE}/v1/aiservicedesk/admin/extensions/load-bundle" \
+# admin/agents; on a platform that predates the agent names the same endpoint is admin/extensions
+curl -fsS -X POST "${DUPLO_BASE}/v1/aiservicedesk/admin/agents/load-bundle" \
   -H "Authorization: Bearer $DUPLO_TOKEN" -H "Content-Type: application/zip" \
   --data-binary @extensions/<name>/dist/agent.zip
 ```
@@ -545,7 +550,7 @@ backend code** ([06](reference/06-registration.md#reloading-changed-code--bump-m
 - **Local (admin token):** you may confirm the live route directly: `GET …/environment/<restSegment>` → 200
   (admin agent scope: `GET …/admin/data/environment/<restSegment>` → 200 for an admin, 403 for a user without an Admin Workspace grant, created
   rows are owned by the Admin Workspace, not your workspace, and the menu shows only in AI Admin),
-  and `GET …/admin/extensions` lists it. Create one → it persists to its `extension_<entity>` collection, fires a
+  and `GET …/admin/agents` lists it. Create one → it persists to its `extension_<entity>` collection, fires a
   provisioning ticket (Agent mode), your skill runs and fills the Result. **AI Admin → Agent Setup** lists the
-  agent and opens its setup page. (Teardown: `DELETE …/admin/extensions/{id}` → route withdraws live.)
+  agent and opens its setup page. (Teardown: `DELETE …/admin/agents/{id}` → route withdraws live.)
 

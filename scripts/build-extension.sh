@@ -423,22 +423,23 @@ if [ "${#SDK_VERSIONS[@]}" -eq 0 ]; then
   echo "==> Fetching SDK feed from $BASE_URL"
   auth=()
   [ -n "${TOKEN:-}" ] && auth=(-H "Authorization: Bearer $TOKEN")
+  agent_routes_init   # → AGENT_API_PUBLIC: agent-studio, or extensions on an older platform
   # Capture the response first (don't pipe to jq) so a non-JSON body gives a clear error. No -f: the body + status
   # are the diagnostic. -L follows http->https redirects.
   SDK_CODE=$(curl -sSL -m 30 -o /tmp/sdk-version-resp.$$ -w '%{http_code}' "${auth[@]}" \
-    "$BASE_URL/v1/aiservicedesk/extensions/sdk-version" 2>/dev/null || echo 000)
+    "$BASE_URL/v1/aiservicedesk/$AGENT_API_PUBLIC/sdk-version" 2>/dev/null || echo 000)
   SDK_RESP=$(cat /tmp/sdk-version-resp.$$ 2>/dev/null || true); rm -f /tmp/sdk-version-resp.$$
   SDK_VER=$(printf '%s' "$SDK_RESP" | jq -r '.version // empty' 2>/dev/null || true)
   if [ -z "$SDK_VER" ]; then
-    echo "ERROR: could not read the host SDK version from $BASE_URL/v1/aiservicedesk/extensions/sdk-version" >&2
+    echo "ERROR: could not read the host SDK version from $BASE_URL/v1/aiservicedesk/$AGENT_API_PUBLIC/sdk-version" >&2
     echo "       HTTP $SDK_CODE — response (first 300 chars): $(printf '%s' "$SDK_RESP" | tr -d '\r' | head -c 300)" >&2
     echo "       Check DUPLO_HOST is the DuploCloud AI studio base URL (serving /v1/aiservicedesk), is reachable," >&2
     echo "       has no trailing path, and that TOKEN is set. To build without a host, set DUPLO_SDK_VERSIONS." >&2
     exit 1
   fi
   echo "    host SDK version: $SDK_VER"
-  curl -fsSL -m 120 "${auth[@]}" "$BASE_URL/v1/aiservicedesk/extensions/sdk-bundle" -o "$DIR/dist-sdk.zip" \
-    || { echo "ERROR: failed to download the SDK bundle from $BASE_URL/v1/aiservicedesk/extensions/sdk-bundle" >&2; exit 1; }
+  curl -fsSL -m 120 "${auth[@]}" "$BASE_URL/v1/aiservicedesk/$AGENT_API_PUBLIC/sdk-bundle" -o "$DIR/dist-sdk.zip" \
+    || { echo "ERROR: failed to download the SDK bundle from $BASE_URL/v1/aiservicedesk/$AGENT_API_PUBLIC/sdk-bundle" >&2; exit 1; }
   unzip -oq "$DIR/dist-sdk.zip" -d "$DIR/backend/sdk-packages" \
     || { echo "ERROR: SDK bundle is not a valid zip — got $(file -b "$DIR/dist-sdk.zip" 2>/dev/null). Check DUPLO_HOST." >&2; exit 1; }
   # Digest a fresh extraction, not sdk-packages/, which accumulates packages from earlier builds.
