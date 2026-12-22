@@ -454,7 +454,7 @@ up and reachable at the resolved base URL before a build can start. With `DUPLO_
 
 ```bash
 curl -fsS -H "Authorization: Bearer $(grep ^DUPLO_ADMIN_TOKEN= .env | cut -d= -f2-)" \
-  http://localhost:60031/v1/aiservicedesk/agent-studio/sdk-version
+  http://localhost:60031/v1/aiservicedesk/extensions/sdk-version   # the original name: every platform serves it
 ```
 
 A version string like `{"version":"1.0.6"}` means the build will get past this step. The SDK feed is
@@ -489,7 +489,7 @@ IMG=$(grep ^BUILDER_IMAGE= .env | cut -d= -f2-)
 PORT=$(grep ^STUDIO_PORT= .env | cut -d= -f2-); PORT=${PORT:-60021}
 $RT run --rm --add-host host.docker.internal:host-gateway "$IMG" \
   curl -sS -o /dev/null -w '%{http_code}\n' \
-  "http://host.docker.internal:$PORT/v1/aiservicedesk/agent-studio/sdk-version"
+  "http://host.docker.internal:$PORT/v1/aiservicedesk/extensions/sdk-version"   # the original name: every platform serves it
 ```
 
 **`401` means the route is fine.** The SDK feed is authenticated, so an unauthenticated request from inside

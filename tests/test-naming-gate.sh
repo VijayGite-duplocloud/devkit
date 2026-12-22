@@ -28,6 +28,20 @@ t "a compliant extension passes"
 new_ext null extensions/things extensions/things extension_things; run
 if [ "$RC" = 0 ]; then ok; else bad "rc=$RC out=$OUT"; fi
 
+# The platform's own environment routes: agent-studio is the agent name, extension-studio the original. An agent's
+# controller may sit under either (or under environment/extensions/), but not under any other environment/ prefix.
+for seg in extensions/things agent-studio extension-studio; do
+  t "a controller route under environment/$seg is accepted"
+  new_ext null extensions/things extensions/things extension_things
+  printf '[Route("v1/aiservicedesk/user/data/workspaces/{workspaceId}/environment/%s")]\npublic class ThingsController\n{\n}\n' "$seg" > "$D/backend/ThingsController.cs"; run
+  if [ "$RC" = 0 ] && ! grep -q "controller route not under" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+done
+
+t "a controller route under any other environment/ prefix is still rejected"
+new_ext null extensions/things extensions/things extension_things
+printf '[Route("v1/aiservicedesk/user/data/workspaces/{workspaceId}/environment/aws/things")]\npublic class ThingsController\n{\n}\n' > "$D/backend/ThingsController.cs"; run
+if [ "$RC" = 1 ] && grep -q "controller route not under 'environment/extensions/'" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+
 t "non-namespaced names fail without the opt-out"
 new_ext null Networks clouds/network-baselines networks; run
 if [ "$RC" = 1 ] && grep -q "restSegment 'Networks' must start with 'extensions/'" <<<"$OUT" \
