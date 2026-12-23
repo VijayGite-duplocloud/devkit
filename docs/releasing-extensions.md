@@ -162,7 +162,8 @@ agents refuses an unsigned `load-bundle`, so the deploy sends the `agent.zip.sig
 
 The `Agent CI` workflow signs each bundle after the build when the repository sets the secret
 `CONSOLE_SIGNING_KEY` and the variable `CONSOLE_SIGNING_CERT`, the same names `release.yml` reads, and its
-deploy step then sends the signatures. Without both it builds and deploys unsigned, and the run notes that.
+deploy step then sends the signatures. Only a run that deploys signs (a push, or a manual run with `deploy`
+on). A pull request builds unsigned, so a PR branch never gets a bundle signed with the publisher key. Without both it builds and deploys unsigned, and the run notes that.
 
 ## Obfuscating a build
 

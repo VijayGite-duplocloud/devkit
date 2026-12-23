@@ -549,7 +549,8 @@ python3 scripts/extension-sign.py sign extensions/<name>/dist/agent.zip
 ```
 
 In CI, set the secret `CONSOLE_SIGNING_KEY` and the variable `CONSOLE_SIGNING_CERT` and the `Agent CI` workflow
-signs each bundle before it deploys. A refusal that names another reason, with a `.sig` sent, means the `.sig`
+signs each bundle before it deploys (pull request runs never sign). An empty `.sig` is reported with a warning
+and the bundle deploys unsigned. A refusal that names another reason, with a `.sig` sent, means the `.sig`
 does not belong to this zip, or its key or namespace is not the portal's to accept. Rebuild, sign again, and
 deploy the new pair together. The deploy never retries unsigned.
 

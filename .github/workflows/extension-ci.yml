@@ -93,10 +93,13 @@ jobs:
         run: ./scripts/build-all.sh
 
       # Lists the built bundles, the same ones the upload below takes, so the signing step can sign each. The key and
-      # certificate are not read here.
+      # certificate are not read here. Only a run that deploys signs: a pull request never does, so a PR branch
+      # cannot get a bundle signed with the publisher key, or run a changed signer against it.
       - name: List built bundles
         id: bundles
-        if: steps.guard.outputs.build == 'true' && env.CONSOLE_SIGNING_KEY != '' && env.CONSOLE_SIGNING_CERT != ''
+        if: >
+          steps.guard.outputs.build == 'true' && env.CONSOLE_SIGNING_KEY != '' && env.CONSOLE_SIGNING_CERT != '' &&
+          (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
         run: |
           shopt -s nullglob
           zips=(extensions/*/dist/agent.zip extension/*/dist/agent.zip extension/dist/agent.zip \
