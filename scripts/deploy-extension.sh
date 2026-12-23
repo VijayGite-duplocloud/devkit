@@ -116,7 +116,7 @@ RESP_FILE=$(mktemp)
 # A signature beside the zip (extension-sign writes <zip>.sig) goes out as X-Duplo-Extension-Signature, the one place the
 # portal reads it. The header is handed to curl as a file (-H @file) so the signature never sits in argv, and the script
 # never prints it.
-HDR_FILE=""; SIGNED=0
+HDR_FILE=""; SIGNED=0; SIG_EMPTY=0
 trap 'rm -f "$RESP_FILE" "$HDR_FILE"' EXIT
 SIG_ARGS=()
 if [ -f "$ZIP.sig" ]; then
@@ -127,6 +127,9 @@ if [ -f "$ZIP.sig" ]; then
     printf 'X-Duplo-Extension-Signature: %s\n' "$SIG" > "$HDR_FILE"
     SIG_ARGS=(-H "@$HDR_FILE"); SIGNED=1
     echo "==> Signed: $(basename "$ZIP").sig"
+  else
+    SIG_EMPTY=1
+    echo "WARNING: $(basename "$ZIP").sig is empty, so this bundle is deployed unsigned." >&2
   fi
   unset SIG
 fi
@@ -149,7 +152,11 @@ else
     echo "       The portal refused the signature. The .sig must come from this exact zip: rebuild, sign it again" >&2
     echo "       with scripts/extension-sign.py, and deploy the new pair together." >&2
   elif [ "$HTTP" = 400 ] && [ "$SIGNED" = 0 ] && printf '%s' "$BODY" | grep -q 'signature_required'; then
-    echo "       This portal's license requires signed agents and no $(basename "$ZIP").sig sits beside the zip. Sign it" >&2
+    if [ "$SIG_EMPTY" = 1 ]; then
+      echo "       This portal's license requires signed agents and $(basename "$ZIP").sig is empty. Sign it again" >&2
+    else
+      echo "       This portal's license requires signed agents and no $(basename "$ZIP").sig sits beside the zip. Sign it" >&2
+    fi
     echo "       (the extension-sign action, or: python3 scripts/extension-sign.py sign $ZIP), then redeploy." >&2
   fi
   exit 1

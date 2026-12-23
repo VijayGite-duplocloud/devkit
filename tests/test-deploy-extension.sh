@@ -172,6 +172,24 @@ run "$ZIP"
 if [ "$RC" = 1 ] && grep -q 'signature_required' <<<"$OUT" && grep -q 'extension-sign' <<<"$OUT" \
     && grep -q 'redeploy' <<<"$OUT"; then ok; else bad "rc=$RC: $OUT"; fi
 
+t "an empty .sig warns, then deploys unsigned"
+unsigned; : > "$KIT/$ZIP.sig"; run "$ZIP"
+if [ "$RC" = 0 ] && grep -q 'WARNING: agent.zip.sig is empty' <<<"$OUT" && grep -q 'unsigned' <<<"$OUT" \
+    && ! grep -q 'X-Duplo-Extension-Signature' "$STUB/headers.log" "$STUB/curl.log" \
+    && ! grep -q 'Signed:' <<<"$OUT"; then ok; else bad "rc=$RC: $OUT"; fi
+
+t "a whitespace-only .sig warns the same way"
+unsigned; printf ' \r\n\t\n' > "$KIT/$ZIP.sig"; run "$ZIP"
+if [ "$RC" = 0 ] && grep -q 'WARNING: agent.zip.sig is empty' <<<"$OUT" \
+    && ! grep -q 'X-Duplo-Extension-Signature' "$STUB/headers.log" "$STUB/curl.log"; then ok; else bad "rc=$RC: $OUT"; fi
+
+t "signature_required after an empty .sig says the .sig is empty, not that it is missing"
+unsigned; : > "$KIT/$ZIP.sig"; printf 400 > "$STUB/http"
+printf '%s' 'Extension signature refused: signature_required. This license requires every extension to be signed.' > "$STUB/body"
+run "$ZIP"
+if [ "$RC" = 1 ] && grep -q 'is empty' <<<"$OUT" && ! grep -q 'sits beside the zip' <<<"$OUT" \
+    && grep -q 'extension-sign' <<<"$OUT"; then ok; else bad "rc=$RC: $OUT"; fi
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
