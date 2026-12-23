@@ -143,9 +143,9 @@ for pair in duplo-extension-dev:duplo-agent-dev duplo-extension-ng22-migration:d
   old=${pair%%:*}; new=${pair##*:}
   t "skill $old is a stub for $new, and both resolve"
   if [ ! -f ".claude/skills/$new/SKILL.md" ]; then bad "the renamed skill $new is missing"
-  elif ! grep -q "^name: $new\r\?$" ".claude/skills/$new/SKILL.md"; then bad "$new/SKILL.md does not declare name: $new"
+  elif ! grep -q "^name: $new[[:space:]]*$" ".claude/skills/$new/SKILL.md"; then bad "$new/SKILL.md does not declare name: $new"
   elif [ ! -f ".claude/skills/$old/SKILL.md" ]; then bad "the old skill folder $old is gone: a ticket that still links it breaks"
-  elif ! grep -q "^name: $old\r\?$" ".claude/skills/$old/SKILL.md"; then bad "$old/SKILL.md must keep its own name: $old"
+  elif ! grep -q "^name: $old[[:space:]]*$" ".claude/skills/$old/SKILL.md"; then bad "$old/SKILL.md must keep its own name: $old"
   elif ! grep -q ".claude/skills/$new/SKILL.md" ".claude/skills/$old/SKILL.md"; then bad "$old stub does not point at $new"
   elif [ "$(wc -l < ".claude/skills/$old/SKILL.md")" -gt 20 ]; then bad "$old should only be a stub"
   else ok; fi
@@ -155,7 +155,7 @@ t "nothing outside the stubs still tells the model to use a duplo-extension-* sk
 hits=$(grep -rnE "duplo-extension-(dev|ng22-migration|theme-migration)" .claude scripts tests README.md docs samples \
   --include='*' --exclude-dir=superpowers --exclude-dir=node_modules 2>/dev/null \
   | grep -v "^.claude/skills/duplo-extension-" | grep -v "^tests/test-intake-plain-language.sh" \
-  | grep -vE "older|before the rename|previously called|was called|renamed" || true)
+  | grep -vwE "older|before the rename|previously called|was called|renamed" || true)
 [ -z "$hits" ] && ok || bad "$hits"
 
 echo
