@@ -37,6 +37,26 @@ for seg in extensions/things agent-studio extension-studio; do
   if [ "$RC" = 0 ] && ! grep -q "controller route not under" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
 done
 
+# A platform route name must end at a name boundary: a longer name that merely starts with it is another route.
+for seg in agent-studio/things agent-studio extension-studio/things; do
+  t "environment/$seg is accepted (the name ends at a boundary)"
+  new_ext null extensions/things extensions/things extension_things
+  printf '[Route("v1/aiservicedesk/user/data/workspaces/{workspaceId}/environment/%s")]\npublic class ThingsController\n{\n}\n' "$seg" > "$D/backend/ThingsController.cs"; run
+  if [ "$RC" = 0 ] && ! grep -q "controller route not under" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+done
+for seg in agent-studio-evil/x extension-studio-evil/x agent-studios agent-studio_x/y; do
+  t "environment/$seg is rejected (it only starts with a platform route name)"
+  new_ext null extensions/things extensions/things extension_things
+  printf '[Route("v1/aiservicedesk/user/data/workspaces/{workspaceId}/environment/%s")]\npublic class ThingsController\n{\n}\n' "$seg" > "$D/backend/ThingsController.cs"; run
+  if [ "$RC" = 1 ] && grep -q "controller route not under 'environment/extensions/'" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+done
+
+t "a skill callback under agent-studio/<id> is not flagged, one under agent-studio-evil/ is"
+new_ext null extensions/things extensions/things extension_things
+mkdir -p "$D/skills/s"
+printf 'curl "$BASE/v1/aiservicedesk/user/data/workspaces/$WS/environment/agent-studio/$ID/status"\ncurl "$BASE/v1/aiservicedesk/user/data/workspaces/$WS/environment/agent-studio-evil/$ID/status"\n' > "$D/skills/s/SKILL.md"; run
+if grep -q "skill callback URL(s) not under" <<<"$OUT" && grep -q "agent-studio-evil" <<<"$OUT" && ! grep -q "environment/agent-studio/\$ID" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+
 t "a controller route under any other environment/ prefix is still rejected"
 new_ext null extensions/things extensions/things extension_things
 printf '[Route("v1/aiservicedesk/user/data/workspaces/{workspaceId}/environment/aws/things")]\npublic class ThingsController\n{\n}\n' > "$D/backend/ThingsController.cs"; run

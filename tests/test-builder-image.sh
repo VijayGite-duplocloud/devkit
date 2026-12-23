@@ -108,6 +108,27 @@ got="$(INCONT=0 dispatch :)"
 if [ "${got%%|*}" = 1 ] && [[ "$got" == *"RUNTIME='podman' was requested but 'podman' is not on PATH"* ]]; then ok; else bad "$got"; fi
 : > "$ENV"
 
+# DUPLO_AGENT_ROUTES (agent|legacy) is read by scripts/_target.sh from the environment only, and the route probe runs
+# inside the builder container, so the run command has to carry it in; otherwise the override is silently ignored.
+mkdir -p "$TMP/runbin"
+printf '#!/usr/bin/env bash\nif [ "$1" = run ]; then printf "ARG:%%s\\n" "$@"; fi\nexit 0\n' > "$TMP/runbin/docker"; chmod +x "$TMP/runbin/docker"
+run_args() { ( export PATH="$TMP/runbin:$PATH" DUPLO_UID=1000 DUPLO_GID=1000; RUNTIME=docker; BUILDER_IMAGE=test.local/builder:x; eval "$1"; builder_run_direct scripts/build-extension.sh extensions/x 2>&1 ); }
+
+t "DUPLO_AGENT_ROUTES=legacy reaches the build container"
+: > "$ENV"; got="$(run_args 'export DUPLO_AGENT_ROUTES=legacy')"
+if grep -qx 'ARG:DUPLO_AGENT_ROUTES=legacy' <<<"$got"; then ok; else bad "$got"; fi
+
+t "DUPLO_AGENT_ROUTES=agent reaches the build container"
+: > "$ENV"; got="$(run_args 'export DUPLO_AGENT_ROUTES=agent')"
+if grep -qx 'ARG:DUPLO_AGENT_ROUTES=agent' <<<"$got"; then ok; else bad "$got"; fi
+
+t "an unset DUPLO_AGENT_ROUTES is passed empty, which the probe treats as not set"
+: > "$ENV"; got="$(run_args 'unset DUPLO_AGENT_ROUTES')"
+if grep -qx 'ARG:DUPLO_AGENT_ROUTES=' <<<"$got"; then ok; else bad "$got"; fi
+
+t "docker-compose.yml forwards it to the builder service too"
+if grep -qF 'DUPLO_AGENT_ROUTES=${DUPLO_AGENT_ROUTES:-}' docker-compose.yml; then ok; else bad "missing from docker-compose.yml"; fi
+
 echo
 echo "passed $PASS, failed $FAIL"
 [ "$FAIL" -eq 0 ]

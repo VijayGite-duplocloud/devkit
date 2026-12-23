@@ -53,9 +53,17 @@ LBASE="http://localhost:$PORT"; LTOK=$(env DUPLO_ADMIN_TOKEN)
 RBASE=$(env DUPLO_HOST); RTOK=$(env DUPLO_TOKEN)
 echo "DUPLO_TARGET=$TARGET"
 # agent-studio is the current route name; a platform that predates it serves the same endpoint as extensions/.
-up() { local P; for P in agent-studio extensions; do
-  curl -fsS -o /dev/null -H "Authorization: Bearer $2" "$1/v1/aiservicedesk/$P/sdk-version" 2>/dev/null && { echo 200; return 0; }
-done; return 1; }
+# Success prints 200; failure prints the status each name answered (401 = bad token, 404 = no such route, 000 = no
+# connection), so "down" is never shown without the reason.
+up() {
+  local P c seen=""
+  for P in agent-studio extensions; do
+    c=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $2" "$1/v1/aiservicedesk/$P/sdk-version" 2>/dev/null)
+    case "$c" in 2??) echo "$c"; return 0 ;; esac
+    seen="$seen $P=${c:-000}"
+  done
+  echo -n "$seen "; return 1
+}
 echo -n "local  ($LBASE): "; up "$LBASE" "$LTOK" || echo "down"
 if [ -n "$RBASE" ]; then echo -n "remote ($RBASE): "; up "$RBASE" "$RTOK" || echo "unreachable"
 fi

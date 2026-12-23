@@ -485,6 +485,9 @@ builder_run_direct() {
     args+=(-e "DUPLO_ARMDOT_DIR=/run/armdot/config")
   fi
   args+=(-e "DUPLO_SDK_VERSIONS=${DUPLO_SDK_VERSIONS:-}")
+  # scripts/_target.sh reads DUPLO_AGENT_ROUTES (agent|legacy) from the environment only; without this the override
+  # never reaches the probe that runs inside the container. Empty stays "not set".
+  args+=(-e "DUPLO_AGENT_ROUTES=${DUPLO_AGENT_ROUTES:-}")
 
   exec "$RUNTIME" "${args[@]}" "$BUILDER_IMAGE" "$script" "$@"
 }
