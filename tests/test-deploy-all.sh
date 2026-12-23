@@ -76,5 +76,27 @@ reset
 OUT="$(run)"; RC=$?
 if [ "$RC" != 0 ] && grep -q "No built bundles" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
 
+t "signed bundles: each bundle's own .sig reaches the portal on its deploy"
+reset; bundle extensions/demo 1.0.6
+mkdir -p "$KIT/extensions/other"; echo '{"id":"x.other"}' > "$KIT/extensions/other/manifest.json"; bundle extensions/other 1.0.6
+echo 'sig.demo.one' > "$KIT/extensions/demo/dist/agent.zip.sig"; echo 'sig.other.two' > "$KIT/extensions/other/dist/agent.zip.sig"
+cp scripts/deploy-extension.sh scripts/_runtime.sh "$KIT/scripts/"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/bin/docker"
+cat > "$TMP/bin/curl" <<'SH'
+#!/usr/bin/env bash
+prev=; out=
+for a in "$@"; do
+  case "$prev" in -o) out="$a" ;; -H) case "$a" in @*) cat "${a#@}" >> "$HDR_LOG" ;; esac ;; esac
+  prev="$a"
+done
+case "$*" in *load-bundle*) [ -n "$out" ] && : > "$out"; printf 200 ;; esac
+SH
+chmod +x "$TMP/bin/docker" "$TMP/bin/curl"
+OUT="$(HDR_LOG="$TMP/headers" RUNTIME=docker run)"; RC=$?
+if [ "$RC" = 0 ] && [ "$(grep -c '^X-Duplo-Extension-Signature: ' "$TMP/headers")" = 2 ] \
+  && grep -qx 'X-Duplo-Extension-Signature: sig.demo.one' "$TMP/headers" \
+  && grep -qx 'X-Duplo-Extension-Signature: sig.other.two' "$TMP/headers"; then ok
+else bad "rc=$RC out=$OUT headers=$(cat "$TMP/headers" 2>/dev/null)"; fi
+
 echo; echo "passed $PASS, failed $FAIL"
 [ "$FAIL" -eq 0 ]

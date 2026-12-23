@@ -4,7 +4,7 @@
 # The platform shares one runtime across all agents, so every customer-facing name MUST be namespaced under
 # extensions/ (and Mongo collections under extension_). A non-conforming bundle silently collides with built-ins at
 # runtime (e.g. a clouds/ FE route resolves to the built-in module → blank page). See
-# .claude/skills/duplo-extension-dev/reference/00-naming.md
+# .claude/skills/duplo-agent-dev/reference/00-naming.md
 #
 # One exception: an agent that takes over an existing built-in feature keeps that feature's customer URLs and
 # collections, declared in its manifest as  "naming": { "legacy": true, "reason": "<why>" }. That skips only the

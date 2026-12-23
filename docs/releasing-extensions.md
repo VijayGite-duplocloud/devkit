@@ -30,7 +30,7 @@ MiB). A pull request that touches an agent sees the same checks ahead of time, a
 a failure, from `scripts/check-extension-pr.sh`. That script also warns when `manifest.version` has not
 moved, when a `skills/` folder has no matching `skills[].folder` entry in the manifest, when a webpack
 frontend bundle ships without the file that Native Federation hosts need, and when the frontend uses an
-ng-common-lib older than 0.5.1 (see the `duplo-extension-theme-migration` skill).
+ng-common-lib older than 0.5.1 (see the `duplo-agent-theme-migration` skill).
 
 In every organization the build is uploaded and registered with the console as a new, unpublished version
 of the record whose manifest id equals the bundle's. A version stays unpublished, for a platform owner to
@@ -154,6 +154,16 @@ root key, the certificate's own validity window, the signature's claims against 
 and the namespace. By default it fetches root keys from the console's public `root-keys` endpoint, which
 needs no credential. A `--root-key` flag substitutes a local key for testing and says so in its output, so
 that run is never mistaken for a check against the console's real roots.
+
+Signing also matters for `deploy-extension.sh` and `deploy-all.sh`. A portal whose license requires signed
+agents refuses an unsigned `load-bundle`, so the deploy sends the `agent.zip.sig` beside each zip as the
+`X-Duplo-Extension-Signature` header, and a bundle with no `.sig` goes out as before. Sign first, then deploy:
+`python3 scripts/extension-sign.py sign <zip>`, or the action above.
+
+The `Agent CI` workflow signs each bundle after the build when the repository sets the secret
+`CONSOLE_SIGNING_KEY` and the variable `CONSOLE_SIGNING_CERT`, the same names `release.yml` reads, and its
+deploy step then sends the signatures. Only a run that deploys signs (a push, or a manual run with `deploy`
+on). A pull request builds unsigned, so a PR branch never gets a bundle signed with the publisher key. Without both it builds and deploys unsigned, and the run notes that.
 
 ## Obfuscating a build
 

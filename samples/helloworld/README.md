@@ -1,6 +1,6 @@
 # Hello World — canonical typed agent
 
-This is the **worked reference** the `duplo-extension-dev` skill copies and adapts. It is the smallest
+This is the **worked reference** the `duplo-agent-dev` skill copies and adapts. It is the smallest
 complete, buildable, loadable DuploCloud agent that behaves as a **first-class resource**: a real C#
 `ResourcesController` + service + entity (its own Mongo collection + REST route), an Angular 22
 Native-Federation remote (list/add/view), and a provisioning skill. The upload endpoint compiles
@@ -71,8 +71,8 @@ curl -fsS -X POST "$DUPLO_BASE/v1/aiservicedesk/user/data/workspaces/$WS/environ
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" --data-binary @agent.zip
 ```
 
-See the skill entry point `../../.claude/skills/duplo-extension-dev/SKILL.md` for the full build+load
-flow (in-platform and local), and the framework docs in `../../.claude/skills/duplo-extension-dev/reference/` — `01-architecture.md`, `02-authoring-guide.md`, `03-base-classes.md`,
+See the skill entry point `../../.claude/skills/duplo-agent-dev/SKILL.md` for the full build+load
+flow (in-platform and local), and the framework docs in `../../.claude/skills/duplo-agent-dev/reference/` — `01-architecture.md`, `02-authoring-guide.md`, `03-base-classes.md`,
 `04-hooks.md`, `05-custom-actions.md`, `06-registration.md`.
 
 ## Load the frontend into a local portal without uploading a bundle

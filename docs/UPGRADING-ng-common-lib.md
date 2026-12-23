@@ -1,6 +1,6 @@
 # Upgrading an agent's UI library: the vendored `@duplocloud-internal/ng-common-lib` tarball
 
-For agents built from this dev-kit (or from the `duplo-extension-dev` skill template) that vendor the UI
+For agents built from this dev-kit (or from the `duplo-agent-dev` skill template) that vendor the UI
 library as a tarball. The current line is 0.8.0 (Angular 22); [What changed in 0.5.1](#what-changed-in-051) covers
 the dark theme, and the notes after it contrast the 0.2.x line with 0.1.x.
 
@@ -11,7 +11,7 @@ the dark theme, and the notes after it contrast the 0.2.x line with 0.1.x.
 > it would still emit the Webpack-era `.js` remote entry, which the Angular 22 portal never loads.
 >
 > **Migrate the agent first**, then the tarball swap below is the last step of that migration:
-> [`.claude/skills/duplo-extension-ng22-migration/`](../.claude/skills/duplo-extension-ng22-migration/).
+> [`.claude/skills/duplo-agent-ng22-migration/`](../.claude/skills/duplo-agent-ng22-migration/).
 > That skill converts one agent in place — deletes the Webpack layer and the dev shell, writes
 > `federation.config.js` and the `@angular-architects/native-federation:build` target, bumps every
 > dependency, and finishes with the gate `scripts/verify-remote-federation.js`.
@@ -33,11 +33,11 @@ and no `frontend/webpack.config.js`), the steps below are all you need.
   `ConnectionVariant`, `ConnectionResult`, `ConnectionOption`, `ConnectionProvider`, `ConnectionScope`,
   `ConnectRequest` and `ConnectionError`.
 - Usage, inputs and outputs:
-  [20-ui-library](../.claude/skills/duplo-extension-dev/reference/20-ui-library.md#connections-the-setup-kit).
-  Shared provider types: [07-scope-credentials](../.claude/skills/duplo-extension-dev/reference/07-scope-credentials.md#shared-provider-types).
+  [20-ui-library](../.claude/skills/duplo-agent-dev/reference/20-ui-library.md#connections-the-setup-kit).
+  Shared provider types: [07-scope-credentials](../.claude/skills/duplo-agent-dev/reference/07-scope-credentials.md#shared-provider-types).
 - `<duplo-connection-field>` takes `alsoTypes` (default none): connections of those provider types are listed beside
   the main type, for providers admins made by hand
-  ([07](../.claude/skills/duplo-extension-dev/reference/07-scope-credentials.md#connections-made-by-hand)).
+  ([07](../.claude/skills/duplo-agent-dev/reference/07-scope-credentials.md#connections-made-by-hand)).
 - Nothing was removed. Nothing to change in an existing agent; add a setup page when you next touch it.
 
 ## What changed in 0.7.x
@@ -80,7 +80,7 @@ and no `frontend/webpack.config.js`), the steps below are all you need.
 - **Why upgrade:** an older bundled copy repaints the portal's tables white in dark mode while the agent's page
   is open, because its datatable styles are global.
 - Agent styles move to the `$g-*` theme names — see [theming.md](theming.md) and the
-  `duplo-extension-theme-migration` skill. Steps 1–5 below apply unchanged with the 0.5.3 tarball.
+  `duplo-agent-theme-migration` skill. Steps 1–5 below apply unchanged with the 0.5.3 tarball.
 
 ## What changed in 0.4.x
 
@@ -161,15 +161,15 @@ dependency in every `package.json` that references it.
   +    "@duplocloud-internal/ng-common-lib": "file:../../../packages/duplocloud-internal-ng-common-lib-0.8.0.tgz",
   ```
 
-- **The `duplo-extension-dev` skill template** keeps its own copy at
-  `.claude/skills/duplo-extension-dev/templates/helloworld/frontend/vendor/` — it gets `cp -r`'d out to
+- **The `duplo-agent-dev` skill template** keeps its own copy at
+  `.claude/skills/duplo-agent-dev/templates/helloworld/frontend/vendor/` — it gets `cp -r`'d out to
   `extensions/<name>/` or a provisioning-ticket workdir, so it can't reach back to repo-root `packages/` and
   must stay self-contained:
 
   ```bash
   cp /path/to/duplocloud-internal-ng-common-lib-0.8.0.tgz \
-    .claude/skills/duplo-extension-dev/templates/helloworld/frontend/vendor/
-  rm .claude/skills/duplo-extension-dev/templates/helloworld/frontend/vendor/duplocloud-internal-ng-common-lib-<old-ver>.tgz
+    .claude/skills/duplo-agent-dev/templates/helloworld/frontend/vendor/
+  rm .claude/skills/duplo-agent-dev/templates/helloworld/frontend/vendor/duplocloud-internal-ng-common-lib-<old-ver>.tgz
   ```
 
   `frontend/package.json` there keeps `"file:vendor/duplocloud-internal-ng-common-lib-<ver>.tgz"` — bump just
@@ -252,7 +252,7 @@ second argument to also check every shared package against the host at the same 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `EINTEGRITY` / `checksum mismatch` on install | lockfile still holds the 0.1.5 hash | redo step 3 |
-| `ERESOLVE` naming `@angular/core@15` peers | the agent has not been migrated to Angular 22 | run the [migration skill](../.claude/skills/duplo-extension-ng22-migration/) first — do **not** reach for `--legacy-peer-deps` |
+| `ERESOLVE` naming `@angular/core@15` peers | the agent has not been migrated to Angular 22 | run the [migration skill](../.claude/skills/duplo-agent-ng22-migration/) first — do **not** reach for `--legacy-peer-deps` |
 | `ERESOLVE` naming `ngx-toastr` | the `overrides` block is missing from `package.json` | add it (step 4) |
 | Build resolves the old version | stale unpacked copy in `node_modules` | `rm -rf node_modules/@duplocloud-internal` and reinstall |
 | Build emits `dist/browser/` instead of `dist/remoteEntry.json` at the top level | `angular.json`'s esbuild `outputPath` is missing `"browser": ""` | set `"outputPath": { "base": "dist", "browser": "" }` — `build-extension.sh` copies `frontend/dist/.` straight into the bundle's `fe/` |

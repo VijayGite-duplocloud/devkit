@@ -73,4 +73,4 @@ They paint through JavaScript, so tokens alone don't reach them. Use ng-common-l
 2. Load the extension in the portal and switch **user menu → Dark**, then **Light**: no white panels, no
    unreadable text, tables match the portal's.
 
-Existing extension still light-only? Use the `duplo-extension-theme-migration` skill.
+Existing extension still light-only? Use the `duplo-agent-theme-migration` skill.

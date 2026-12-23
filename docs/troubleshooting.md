@@ -537,6 +537,23 @@ On a remote target or a stack without the installer, load it with `./scripts/dep
 
 See [Build your first agent](getting-started/build-your-first-extension.md).
 
+### The deploy fails with `signature_required`, or the portal refuses the signature
+
+`load-bundle` answers HTTP 400 `Extension signature refused: signature_required` when the portal's license
+requires every agent to be signed and the deploy sent no signature. `deploy-extension.sh` sends the
+`agent.zip.sig` beside the zip, so sign the bundle and deploy again:
+
+```bash
+python3 scripts/extension-sign.py sign extensions/<name>/dist/agent.zip
+./scripts/deploy-extension.sh extensions/<name>/dist/agent.zip
+```
+
+In CI, set the secret `CONSOLE_SIGNING_KEY` and the variable `CONSOLE_SIGNING_CERT` and the `Agent CI` workflow
+signs each bundle before it deploys (pull request runs never sign). An empty `.sig` is reported with a warning
+and the bundle deploys unsigned. A refusal that names another reason, with a `.sig` sent, means the `.sig`
+does not belong to this zip, or its key or namespace is not the portal's to accept. Rebuild, sign again, and
+deploy the new pair together. The deploy never retries unsigned.
+
 ### A build in extensions/ never loads
 
 The installer service installs each build in `extensions/<name>/dist/`, and a build it skips or fails shows only in

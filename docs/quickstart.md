@@ -336,7 +336,7 @@ its own form, its own views, its own provisioning, live without a restart.
 - [Build your first agent](getting-started/build-your-first-extension.md) — the same loop against
   something real: an S3 security posture dashboard that scans your account and reports what is
   misconfigured
-- [`.claude/skills/duplo-extension-dev/reference/`](../.claude/skills/duplo-extension-dev/reference) —
+- [`.claude/skills/duplo-agent-dev/reference/`](../.claude/skills/duplo-agent-dev/reference) —
   the authoring manual, 20 guides, and the source of truth `/duplo-agent` reads
 - [`samples/`](../samples) — six worked agents to copy patterns from
 - [troubleshooting.md](troubleshooting.md) — when something breaks

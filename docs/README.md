@@ -22,13 +22,13 @@ reader takes.
 ## Writing agents
 
 The authoring manual is the 21 numbered guides in
-[`.claude/skills/duplo-extension-dev/reference/`](../.claude/skills/duplo-extension-dev/reference) —
+[`.claude/skills/duplo-agent-dev/reference/`](../.claude/skills/duplo-agent-dev/reference) —
 naming, architecture, the authoring path, base classes, hooks, custom actions, registration, scope
 credentials, parent/child and menus, the SDK API, deprovisioning, enrichment and live state, current user,
 forms and wizards, error handling, opt-in Ask AI sessions, the hand-written result content, access control,
 the detail-page shell, the UI library and theming. They are the source of truth, and the `/duplo-agent`
 authoring command reads them directly. To bring an older agent to the Light / Dark theme, use the
-[`duplo-extension-theme-migration`](../.claude/skills/duplo-extension-theme-migration/SKILL.md) skill.
+[`duplo-agent-theme-migration`](../.claude/skills/duplo-agent-theme-migration/SKILL.md) skill.
 
 Worked examples live in [`samples/`](../samples) — start with
 [`samples/helloworld`](../samples/helloworld), the reference sample.

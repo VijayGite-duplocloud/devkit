@@ -1,6 +1,6 @@
 ---
 name: use-ng22
-description: The Angular 22 patterns a DuploCloud extension frontend must be written in — standalone components, signals, the OnPush default, inject(), the @if/@for/@switch block syntax, and a Routes export instead of an NgModule. Use when writing or reviewing any component, service, route or template in an extension's frontend/, when scaffolding a new extension's UI, or when deciding whether an Angular 22 API (resource, httpResource, signal forms, zoneless) is allowed in the extension context. Also the source of the rules that duplo-extension-dev scaffolds to and duplo-extension-ng22-migration modernizes toward.
+description: The Angular 22 patterns a DuploCloud extension frontend must be written in — standalone components, signals, the OnPush default, inject(), the @if/@for/@switch block syntax, and a Routes export instead of an NgModule. Use when writing or reviewing any component, service, route or template in an extension's frontend/, when scaffolding a new extension's UI, or when deciding whether an Angular 22 API (resource, httpResource, signal forms, zoneless) is allowed in the extension context. Also the source of the rules that duplo-agent-dev scaffolds to and duplo-agent-ng22-migration modernizes toward.
 ---
 
 # use-ng22 — how extension frontends are written on Angular 22
@@ -19,7 +19,7 @@ every API was verified present in the pinned `@angular/*@22.1.0`. Where the plat
 default advice — forms, chiefly — the catalogue says so explicitly rather than quietly differing.
 
 The worked reference is the `helloworld` template in
-[`duplo-extension-dev/templates/helloworld/frontend/`](../duplo-extension-dev/templates/helloworld/frontend/).
+[`duplo-agent-dev/templates/helloworld/frontend/`](../duplo-agent-dev/templates/helloworld/frontend/).
 
 ---
 
@@ -163,7 +163,7 @@ is the only check that catches the failure this skill exists to prevent.
 ## Related
 
 - [`reference/patterns.md`](reference/patterns.md) — the exhaustive per-API catalogue.
-- [`duplo-extension-dev`](../duplo-extension-dev/SKILL.md) — scaffolding a new extension; its
+- [`duplo-agent-dev`](../duplo-agent-dev/SKILL.md) — scaffolding a new extension; its
   `helloworld` template is written to these rules.
-- [`duplo-extension-ng22-migration`](../duplo-extension-ng22-migration/SKILL.md) — porting an Angular 15
+- [`duplo-agent-ng22-migration`](../duplo-agent-ng22-migration/SKILL.md) — porting an Angular 15
   extension; migrate first, then modernize to this shape.

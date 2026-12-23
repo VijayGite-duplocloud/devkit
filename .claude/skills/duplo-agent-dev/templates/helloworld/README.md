@@ -1,6 +1,6 @@
 # Hello World — canonical typed agent
 
-This is the **worked reference** the `duplo-extension-dev` skill copies and adapts. It is the smallest
+This is the **worked reference** the `duplo-agent-dev` skill copies and adapts. It is the smallest
 complete, buildable, loadable DuploCloud agent that behaves as a **first-class resource**: a real C#
 `ResourcesController` + service + entity (its own Mongo collection + REST route), an Angular 22
 Native-Federation remote (list/add/view), and a provisioning skill. The upload endpoint compiles

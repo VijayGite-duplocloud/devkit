@@ -83,7 +83,7 @@ member can CRUD the resource, and it never appears in the permission-set editor)
 the scaffold now declare their nodes, so newly-created agents opt in by default —
 `[AccessControl(Parent = typeof(Workspace), ParentIdProperty = "OwnerWorkspaceId")]` on top-level
 resources, `[AccessControl(Parent = typeof(<ParentEntity>), ParentIdProperty = "Spec.ParentId")]`
-on children (see `.claude/skills/duplo-extension-dev/reference/18-access-control.md`).
+on children (see `.claude/skills/duplo-agent-dev/reference/18-access-control.md`).
 
 An upgrade never edits your code under `extensions/`, so an existing agent does **not** gain the
 declaration automatically, and nothing forces it. To opt in: add the attribute (plus

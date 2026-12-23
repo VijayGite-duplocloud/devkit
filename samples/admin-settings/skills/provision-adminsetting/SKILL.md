@@ -57,4 +57,4 @@ managed by this resource."* This sample creates nothing outside its own row, so 
 ## Notes
 
 - **Status and results are two separate APIs** — never fold the result into a status payload.
-- See the dev-kit's `.claude/skills/duplo-extension-dev/reference/21-admin-resources.md` for admin scope end to end.
+- See the dev-kit's `.claude/skills/duplo-agent-dev/reference/21-admin-resources.md` for admin scope end to end.

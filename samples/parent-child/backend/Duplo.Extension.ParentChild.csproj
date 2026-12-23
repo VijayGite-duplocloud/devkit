@@ -2,7 +2,7 @@
 
   <!--
     Backend for the parent/child extension sample — two typed resources (HelloParent + HelloChild) in one
-    DLL. Compiled by the duplo-extension-dev skill with `dotnet publish` (same flow as hello-world):
+    DLL. Compiled by the duplo-agent-dev skill with `dotnet publish` (same flow as hello-world):
       1. GET  {host}/v1/aiservicedesk/extensions/sdk-version  -> -p:DuploSdkVersion=<value>
       2. GET  {host}/v1/aiservicedesk/extensions/sdk-bundle   -> unzip into ./sdk-packages
       3. dotnet restore, then dotnet publish without a restore of its own, -c Release -o <dist>/backend, both

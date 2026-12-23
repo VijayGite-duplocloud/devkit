@@ -1,10 +1,10 @@
-# Signs one built agent.zip into agent.zip.sig with a publisher key the DuploCloud console certifies.
+# Signs built agent.zip bundles, each into its own agent.zip.sig, with a publisher key the DuploCloud console certifies.
 # For pipelines outside devkit's release job, which calls scripts/extension-sign.py directly.
 name: extension-sign
 description: Sign an agent bundle for DuploCloud portals that require signed agents
 inputs:
   bundle:
-    description: Path to the built agent.zip
+    description: Path to the built agent.zip, or several, one per line
     required: true
   signing-key:
     description: Publisher private key PEM, from a secret
@@ -14,7 +14,7 @@ inputs:
     required: true
 outputs:
   signature-path:
-    description: Path of the written .sig
+    description: Path of the written .sig, one per line when several bundles were given
     value: ${{ steps.sign.outputs.path }}
 runs:
   using: composite
@@ -31,5 +31,10 @@ runs:
         EXTENSION_SIGNING_CERT: ${{ inputs.signing-cert }}
         BUNDLE: ${{ inputs.bundle }}
       run: |
-        python3 "$GITHUB_ACTION_PATH/../../../scripts/extension-sign.py" sign "$BUNDLE"
-        echo "path=$BUNDLE.sig" >> "$GITHUB_OUTPUT"
+        paths=""
+        while IFS= read -r zip; do
+          [ -n "$zip" ] || continue
+          python3 "$GITHUB_ACTION_PATH/../../../scripts/extension-sign.py" sign "$zip"
+          paths+="$zip.sig"$'\n'
+        done <<<"$BUNDLE"
+        { echo "path<<EOF_SIG_PATHS"; printf '%s' "$paths"; echo "EOF_SIG_PATHS"; } >> "$GITHUB_OUTPUT"

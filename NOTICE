@@ -27,7 +27,7 @@ THE APACHE LICENSE DOES NOT COVER THE COMPILED DUPLOCLOUD PLATFORM UI LIBRARY
 PROVIDED IN THIS REPOSITORY AS AN NPM TARBALL:
 
     packages/duplocloud-internal-ng-common-lib-*.tgz
-    .claude/skills/duplo-extension-dev/templates/*/frontend/vendor/
+    .claude/skills/duplo-agent-dev/templates/*/frontend/vendor/
         duplocloud-internal-ng-common-lib-*.tgz
 
 THAT FILE INCLUDES THE PROPRIETARY INTELLECTUAL PROPERTY OF DUPLOCLOUD. IT IS NOT

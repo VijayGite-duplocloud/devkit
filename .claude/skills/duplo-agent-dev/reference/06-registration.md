@@ -10,8 +10,8 @@ skill in a ticket. The platform (`ResourceProvisioningManager`,
 `Duplo.Ai.DataManagement/.../Services/ResourceProvisioningManager.cs`) hands the agent everything:
 
 - **Inputs:** the spec is written to `shared/<subtype>.json` in the ticket workdir
-  (`extension.json` for the Agent resource). The skill template is seeded into
-  `.claude/skills/duplo-extension-dev/` (templates + reference included).
+  (`agent.json` for the Agent resource; `extension.json` on a platform from before the rename). The skill template is seeded into
+  `.claude/skills/duplo-agent-dev/` (templates + reference included).
 - **`platform_context`:** `duplo_base_url` and a **resource-scoped JWT** (`duplo_token`), plus any
   selected scope's **cloud credentials** under `platform_context.scopes`.
 - **Token scopes (48h):** the scoped JWT authorizes only this resource's

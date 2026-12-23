@@ -13,7 +13,7 @@
 *.tgz
 *.zip
 !packages/*.tgz
-!.claude/skills/duplo-extension-dev/templates/helloworld/frontend/vendor/*.tgz
+!.claude/skills/duplo-agent-dev/templates/helloworld/frontend/vendor/*.tgz
 # The console's cross-language signing vectors (tests/extension_sign_vectors.py), not a build artifact.
 !tests/vectors/*.zip
 

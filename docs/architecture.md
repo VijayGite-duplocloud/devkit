@@ -1,7 +1,7 @@
 # Architecture
 
 How the pieces fit. Orientation, not a specification — for the authoring detail, see the reference guides
-in [`.claude/skills/duplo-extension-dev/reference/`](../.claude/skills/duplo-extension-dev/reference).
+in [`.claude/skills/duplo-agent-dev/reference/`](../.claude/skills/duplo-agent-dev/reference).
 
 ## The stack
 
@@ -86,7 +86,7 @@ It is packaged as a single `agent.zip`.
 1. **Build.** `build-extension.sh` validates naming, reads the host's SDK version, downloads the SDK
    bundle, runs `dotnet publish` and the frontend build, then excludes every assembly the host already
    provides and zips what is left.
-2. **Deploy.** `deploy-extension.sh` POSTs the bundle to `load-bundle`.
+2. **Deploy.** `deploy-extension.sh` POSTs the bundle to `load-bundle`, with the `agent.zip.sig` beside it when there is one.
 3. **Live.** The new resource type appears with no host restart. Creating one in the UI fires a
    provisioning ticket.
 4. **Provision.** The ticket is assigned from the workspace's agent list — which is why a workspace needs

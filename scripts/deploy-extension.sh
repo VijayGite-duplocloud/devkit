@@ -114,10 +114,31 @@ case "$HANDOFF" in 0) exit 0 ;; 1) exit 1 ;; esac
 
 echo "==> Loading $ZIP ($(du -h "$ZIP" | cut -f1)) → $BASE_URL"
 RESP_FILE=$(mktemp)
+# A signature beside the zip (extension-sign writes <zip>.sig) goes out as X-Duplo-Extension-Signature, the one place the
+# portal reads it. The header is handed to curl as a file (-H @file) so the signature never sits in argv, and the script
+# never prints it.
+HDR_FILE=""; SIGNED=0; SIG_EMPTY=0
+trap 'rm -f "$RESP_FILE" "$HDR_FILE"' EXIT
+SIG_ARGS=()
+if [ -f "$ZIP.sig" ]; then
+  BOM="$(printf '\357\273\277')"
+  SIG="$(LC_ALL=C sed "1s/^$BOM//" "$ZIP.sig" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  if [ -n "$SIG" ]; then
+    HDR_FILE=$(mktemp)
+    printf 'X-Duplo-Extension-Signature: %s\n' "$SIG" > "$HDR_FILE"
+    SIG_ARGS=(-H "@$HDR_FILE"); SIGNED=1
+    echo "==> Signed: $(basename "$ZIP").sig"
+  else
+    SIG_EMPTY=1
+    echo "WARNING: $(basename "$ZIP").sig is empty, so this bundle is deployed unsigned." >&2
+  fi
+  unset SIG
+fi
 HTTP=$(curl -sSL -m 180 -o "$RESP_FILE" -w '%{http_code}' -X POST \
   "$BASE_URL/v1/aiservicedesk/$AGENT_API_ADMIN/load-bundle" \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" --data-binary @"$ZIP" || echo 000)
-BODY=$(tr -d '\r' < "$RESP_FILE"); rm -f "$RESP_FILE"
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" ${SIG_ARGS[@]+"${SIG_ARGS[@]}"} \
+  --data-binary @"$ZIP" || echo 000)
+BODY=$(tr -d '\r' < "$RESP_FILE")
 if [ "$HTTP" -ge 200 ] && [ "$HTTP" -lt 300 ]; then
   echo "==> Loaded (HTTP $HTTP)$(printf '%s' "$BODY" | jq -r '" — " + (.data.extensionId // .extensionId // "")' 2>/dev/null)."
   echo "    Refresh the UI — the new resource type should appear in the left nav."
@@ -127,6 +148,17 @@ else
   if [ "$HTTP" = 413 ]; then
     echo "       413 = the bundle is larger than the proxy in front of DUPLO_HOST allows. Raise the request body" >&2
     echo "       limit on that ingress (e.g. nginx 'client_max_body_size 1g;') — the studio itself accepts 1GB." >&2
+  fi
+  if [ "$HTTP" = 400 ] && [ "$SIGNED" = 1 ] && printf '%s' "$BODY" | grep -q 'signature'; then
+    echo "       The portal refused the signature. The .sig must come from this exact zip: rebuild, sign it again" >&2
+    echo "       with scripts/extension-sign.py, and deploy the new pair together." >&2
+  elif [ "$HTTP" = 400 ] && [ "$SIGNED" = 0 ] && printf '%s' "$BODY" | grep -q 'signature_required'; then
+    if [ "$SIG_EMPTY" = 1 ]; then
+      echo "       This portal's license requires signed agents and $(basename "$ZIP").sig is empty. Sign it again" >&2
+    else
+      echo "       This portal's license requires signed agents and no $(basename "$ZIP").sig sits beside the zip. Sign it" >&2
+    fi
+    echo "       (the extension-sign action, or: python3 scripts/extension-sign.py sign $ZIP), then redeploy." >&2
   fi
   exit 1
 fi

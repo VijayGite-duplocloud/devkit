@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The preflight probe in .claude/commands/duplo-extension.md (Step 1): up() answers 200 when a platform serves
+# The preflight probe in .claude/commands/duplo-agent.md (Step 1): up() answers 200 when a platform serves
 # sdk-version under agent-studio/ or, on an older platform, extensions/, and otherwise shows the status each name
 # answered next to "down", so a bad token and a missing route read differently. The function is cut out of the command
 # file and run with a stub curl, so nothing here touches the network. Usage: ./tests/test-preflight-probe.sh
@@ -11,7 +11,7 @@ ok()  { echo "ok"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-CMD=.claude/commands/duplo-extension.md
+CMD=.claude/commands/duplo-agent.md
 
 # From "up() {" to the first line that is just "}" (the command file may carry CRLF endings).
 tr -d '\r' < "$CMD" | awk '/^up\(\) \{/{p=1} p{print} p&&/^\}$/{exit}' > "$TMP/up.sh"

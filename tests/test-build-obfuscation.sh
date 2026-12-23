@@ -350,7 +350,7 @@ DOTNET_STUB_VERSION=8.0.128 run_build
 
 echo "the framework rule in the sources:"
 
-S=.claude/skills/duplo-extension-dev
+S=.claude/skills/duplo-agent-dev
 t "every sample and template backend picks its framework from the SDK version, net8.0 below 1.2.0 and net10.0 from it"
 missing=""
 for f in samples/*/backend/*.csproj $S/templates/helloworld/backend/*.csproj; do
