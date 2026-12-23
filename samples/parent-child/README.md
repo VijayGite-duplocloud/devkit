@@ -26,7 +26,7 @@ deletes every `HelloChild` row when the parent row is deleted or reaches `DeProv
 children first only if you need their own teardown to run (a cascaded row delete runs no child deprovision).
 
 ## Build / load
-Same flow as `helloworld` (see `.claude/skills/duplo-extension-dev/SKILL.md`):
+Same flow as `helloworld` (see `.claude/skills/duplo-agent-dev/SKILL.md`):
 ```bash
 # @duplocloud-internal/ng-common-lib installs from the repo-root packages/*.tgz — no registry auth needed
 # fetch SDK → dotnet publish backend → npm install && npm run build (frontend; a plain install — the

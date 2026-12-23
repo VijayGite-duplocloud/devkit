@@ -130,7 +130,7 @@ t "warns about an ng-common-lib older than 0.5.1, naming the theme migration ski
 new_repo; set_manifest 0.1.1 '["duplo.demo/0.1.1/skills/provision-demo"]'
 frontend_lib 'file:vendor/duplocloud-internal-ng-common-lib-0.4.0.tgz'
 OUT="$(run)"; RC=$?
-if [ "$RC" = 0 ] && grep -q "::warning.*0.4.0.*duplo-extension-theme-migration" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+if [ "$RC" = 0 ] && grep -q "::warning.*0.4.0.*duplo-agent-theme-migration" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
 
 t "warns about an old ng-common-lib listed under devDependencies, where refresh-common-lib.sh also looks"
 new_repo; set_manifest 0.1.1 '["duplo.demo/0.1.1/skills/provision-demo"]'
@@ -138,7 +138,7 @@ mkdir -p "$D/frontend"
 jq -n '{devDependencies:{"@duplocloud-internal/ng-common-lib":"file:vendor/duplocloud-internal-ng-common-lib-0.4.0.tgz"}}' > "$D/frontend/package.json"
 git -C "$REPO" add -A; git -C "$REPO" commit -qm lib
 OUT="$(run)"; RC=$?
-if [ "$RC" = 0 ] && grep -q "::warning.*0.4.0.*duplo-extension-theme-migration" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
+if [ "$RC" = 0 ] && grep -q "::warning.*0.4.0.*duplo-agent-theme-migration" <<<"$OUT"; then ok; else bad "rc=$RC out=$OUT"; fi
 
 t "warns about ng-common-lib 0.5.0 for its missing token defaults, not as light-only"
 new_repo; set_manifest 0.1.1 '["duplo.demo/0.1.1/skills/provision-demo"]'

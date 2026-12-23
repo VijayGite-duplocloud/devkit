@@ -69,7 +69,7 @@ for m in extensions/*/manifest.json extension/*/manifest.json extension/manifest
     else
       why="lacks the theme token defaults, so its components lose their backgrounds on portals without the dark theme"
     fi
-    warn "$dir/frontend/package.json" "$dir uses ng-common-lib $lib_version, which $why. Migrate with the duplo-extension-theme-migration skill."
+    warn "$dir/frontend/package.json" "$dir uses ng-common-lib $lib_version, which $why. Migrate with the duplo-agent-theme-migration skill."
   fi
 
   # A build leaves dist/agent.zip (host mode) or one dist/sdk-<v>/agent.zip per SDK version, so check each.
@@ -80,7 +80,7 @@ for m in extensions/*/manifest.json extension/*/manifest.json extension/manifest
     entries="$(unzip -Z1 "$zip")"
     if grep -qx 'fe/remoteEntry.js' <<<"$entries" && ! grep -qx 'fe/remoteEntry.json' <<<"$entries"; then
       warn "$m" "$dir builds a webpack frontend (fe/remoteEntry.js in $zip). Its pages do not open on hosts that load Native Federation remotes. \
-Migrate with the duplo-extension-ng22-migration skill."
+Migrate with the duplo-agent-ng22-migration skill."
     fi
   done
 done

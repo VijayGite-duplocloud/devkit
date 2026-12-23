@@ -16,8 +16,8 @@ t()   { printf '  %s … ' "$1"; }
 ok()  { echo "ok"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
-SKILL=.claude/skills/duplo-extension-dev/SKILL.md
-CMD=.claude/commands/duplo-extension.md
+SKILL=.claude/skills/duplo-agent-dev/SKILL.md
+CMD=.claude/commands/duplo-agent.md
 DOCS=(docs/quickstart.md docs/getting-started/build-your-first-extension.md)
 # Platform words a first-time user cannot be expected to know. Plurals included.
 BANNED='\b(specs?|results?|resources?|scopes?|providers?|provisioning|modes?|crud|endpoints?|controllers?|fe|section ids?|origintypes?|remotes?)\b'
@@ -128,6 +128,34 @@ hits=$(grep -nE '(^|[ (`])reference/[0-9]' "$CMD")
 
 t "the docs no longer promise options with 'Other'"
 hits=$(grep -n 'with \*\*Other\*\*' "${DOCS[@]}")
+[ -z "$hits" ] && ok || bad "$hits"
+
+# The old names keep working: /duplo-extension and the three duplo-extension-* skills are stubs that hand off to the
+# renamed command and skills, so an old ticket, repo or habit lands in the same place.
+t "the old /duplo-extension command is a shim that hands off to /duplo-agent"
+OLDCMD=.claude/commands/duplo-extension.md
+if [ ! -f "$OLDCMD" ]; then bad "$OLDCMD is gone: /duplo-extension would stop working"
+elif ! grep -q ".claude/commands/duplo-agent.md" "$OLDCMD"; then bad "$OLDCMD does not point at duplo-agent.md"
+elif [ "$(wc -l < "$OLDCMD")" -gt 20 ]; then bad "$OLDCMD should only be a shim, not a second copy of the command"
+else ok; fi
+
+for pair in duplo-extension-dev:duplo-agent-dev duplo-extension-ng22-migration:duplo-agent-ng22-migration duplo-extension-theme-migration:duplo-agent-theme-migration; do
+  old=${pair%%:*}; new=${pair##*:}
+  t "skill $old is a stub for $new, and both resolve"
+  if [ ! -f ".claude/skills/$new/SKILL.md" ]; then bad "the renamed skill $new is missing"
+  elif ! grep -q "^name: $new[[:space:]]*$" ".claude/skills/$new/SKILL.md"; then bad "$new/SKILL.md does not declare name: $new"
+  elif [ ! -f ".claude/skills/$old/SKILL.md" ]; then bad "the old skill folder $old is gone: a ticket that still links it breaks"
+  elif ! grep -q "^name: $old[[:space:]]*$" ".claude/skills/$old/SKILL.md"; then bad "$old/SKILL.md must keep its own name: $old"
+  elif ! grep -q ".claude/skills/$new/SKILL.md" ".claude/skills/$old/SKILL.md"; then bad "$old stub does not point at $new"
+  elif [ "$(wc -l < ".claude/skills/$old/SKILL.md")" -gt 20 ]; then bad "$old should only be a stub"
+  else ok; fi
+done
+
+t "nothing outside the stubs still tells the model to use a duplo-extension-* skill"
+hits=$(grep -rnE "duplo-extension-(dev|ng22-migration|theme-migration)" .claude scripts tests README.md docs samples \
+  --include='*' --exclude-dir=superpowers --exclude-dir=node_modules 2>/dev/null \
+  | grep -v "^.claude/skills/duplo-extension-" | grep -v "^tests/test-intake-plain-language.sh" \
+  | grep -vwE "older|before the rename|previously called|was called|renamed" || true)
 [ -z "$hits" ] && ok || bad "$hits"
 
 echo

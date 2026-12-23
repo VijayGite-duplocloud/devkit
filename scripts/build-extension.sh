@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build an agent into <dir>/dist/agent.zip, against the locally-running platform's SDK feed.
-# Mirrors the duplo-extension-dev skill (fetch SDK → dotnet publish → npm build → zip).
+# Mirrors the duplo-agent-dev skill (fetch SDK → dotnet publish → npm build → zip).
 #
 # The build runs inside the builder container (.NET SDK 10 + Node 22) so Docker Compose is the only
 # prerequisite. Pass --native, or set DUPLO_BUILD_NATIVE=1, to use a toolchain you installed yourself.
@@ -58,7 +58,7 @@ fi
 # just checked for the one tool it uses.
 
 # Naming gate — enforce the canonical convention BEFORE building (fails fast, no network needed). See
-# scripts/_naming.sh and .claude/skills/duplo-extension-dev/reference/00-naming.md
+# scripts/_naming.sh and .claude/skills/duplo-agent-dev/reference/00-naming.md
 echo "==> Validating extension naming (reference/00-naming.md)"
 MANIFEST="$DIR/manifest.json"
 if ! naming_gate "$DIR" "$MANIFEST"; then

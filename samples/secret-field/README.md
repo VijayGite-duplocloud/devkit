@@ -1,9 +1,9 @@
 # secret-field — a password-bearing resource
 
-Worked reference for **[reference/23-secrets.md](../../.claude/skills/duplo-extension-dev/reference/23-secrets.md)**:
+Worked reference for **[reference/23-secrets.md](../../.claude/skills/duplo-agent-dev/reference/23-secrets.md)**:
 a `SecretFieldServiceAccount` resource whose Spec carries a `Password` the user chooses — an inherent
 attribute of the resource itself, not a credential for calling some other system (that's a
-Scope/Credential, [07-scope-credentials.md](../../.claude/skills/duplo-extension-dev/reference/07-scope-credentials.md)).
+Scope/Credential, [07-scope-credentials.md](../../.claude/skills/duplo-agent-dev/reference/07-scope-credentials.md)).
 Built from `templates/helloworld`; every change beyond the rename is secrets-related.
 
 ## Host prerequisite

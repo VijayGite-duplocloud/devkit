@@ -8,7 +8,7 @@ The worked reference for **admin agent scope**, in its most common shape: two re
   one, and its agent is provisioned with that setting's details.
 
 Read `../helloworld/README.md` first; this file only covers what differs. The full rules are in
-`.claude/skills/duplo-extension-dev/reference/21-admin-resources.md`.
+`.claude/skills/duplo-agent-dev/reference/21-admin-resources.md`.
 
 ```
 backend/    AdminSetting (+ AdminSettingsController : AdminResourcesController, AdminSettingsReadController)

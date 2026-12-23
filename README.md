@@ -131,7 +131,7 @@ for each `docker compose` above.
 A host loads only a bundle built against its own SDK version: the loader rejects a bundle whose `manifest.json`
 `sdkVersion` differs from the SDK the host runs, so an agent that has to run on hosts at different versions
 ships one bundle per version
-([why exactness matters](.claude/skills/duplo-extension-dev/reference/06-registration.md#sdk-version-pinning--why-exactness-matters)).
+([why exactness matters](.claude/skills/duplo-agent-dev/reference/06-registration.md#sdk-version-pinning--why-exactness-matters)).
 By default `build-extension.sh` takes the SDK from the running host and builds the one bundle that host loads,
 at `dist/agent.zip`. To build for several versions, name them and the build takes each SDK from the package
 feed instead, with no host at all:

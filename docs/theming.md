@@ -18,13 +18,13 @@ portal's theme tokens instead of fixed colours.
 Use the `$g-*` names for every colour: `$g-surface` for backgrounds, `$g-primary-text` for accent text,
 `$g-border` for lines. No hex values, no `var(--white)` backgrounds. The full table, the rules for dark-only
 overrides and modals, and the editor/chart adapters are in
-[reference/21-theming.md](../.claude/skills/duplo-extension-dev/reference/21-theming.md); the `/duplo-agent`
+[reference/21-theming.md](../.claude/skills/duplo-agent-dev/reference/21-theming.md); the `/duplo-agent`
 command follows it.
 
 ## Migrating an older agent
 
 An agent built before this change shows white panels or white tables in dark mode. The
-[`duplo-extension-theme-migration`](../.claude/skills/duplo-extension-theme-migration/SKILL.md) skill walks
+[`duplo-agent-theme-migration`](../.claude/skills/duplo-agent-theme-migration/SKILL.md) skill walks
 through it: vendor ng-common-lib 0.8.0, bring in the `$g-*` names, replace the fixed colours, rebuild, and check
 both modes.
 

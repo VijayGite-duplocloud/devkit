@@ -1,7 +1,7 @@
 # Architecture
 
 How the pieces fit. Orientation, not a specification — for the authoring detail, see the reference guides
-in [`.claude/skills/duplo-extension-dev/reference/`](../.claude/skills/duplo-extension-dev/reference).
+in [`.claude/skills/duplo-agent-dev/reference/`](../.claude/skills/duplo-agent-dev/reference).
 
 ## The stack
 

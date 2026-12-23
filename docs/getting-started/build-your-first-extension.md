@@ -69,10 +69,9 @@ Leave the browser tab open; you come back to it in [4.6](#46-see-it-in-the-porta
 
    That matters. Claude Code picks up the `.claude/` directory in this repo, and that directory is the
    only reason `/duplo-agent` exists — it is defined in
-   [`.claude/commands/duplo-agent.md`](../../.claude/commands/duplo-agent.md), which hands off to
-   [`duplo-extension.md`](../../.claude/commands/duplo-extension.md) and, from there, to the
-   `duplo-extension-dev` skill, which reads the authoring guides in
-   [`.claude/skills/duplo-extension-dev/reference/`](../../.claude/skills/duplo-extension-dev/reference)
+   [`.claude/commands/duplo-agent.md`](../../.claude/commands/duplo-agent.md), which in turn
+   hands off to the `duplo-agent-dev` skill, which reads the authoring guides in
+   [`.claude/skills/duplo-agent-dev/reference/`](../../.claude/skills/duplo-agent-dev/reference)
    as it builds. Started anywhere else, Claude Code knows nothing about this dev kit and the command is
    not there.
 
